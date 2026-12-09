@@ -942,8 +942,20 @@
     // Za "zkontrolováno" se považuje sken v aktuálním kalendářním měsíci.
     // Jiný cyklus (týden, čtvrtletí...) = upravit jen tuhle funkci.
     function ladderInCycle(ts) {
-        const a = new Date(ts), b = new Date();
-        return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+            // Cyklus kontroly schůdků: nový cyklus začíná každý den v 23:59 (podle času v telefonu).
+    // Schůdek je "zkontrolovaný", pokud byl naskenován po posledním 23:59.
+    const LADDER_RESET_HOUR = 23;
+    const LADDER_RESET_MINUTE = 59;
+
+    function ladderCycleStart() {
+        const now = new Date();
+        const c = new Date(now.getFullYear(), now.getMonth(), now.getDate(), LADDER_RESET_HOUR, LADDER_RESET_MINUTE, 0, 0);
+        if (c.getTime() > now.getTime()) c.setDate(c.getDate() - 1);
+        return c.getTime();
+    }
+
+    function ladderInCycle(ts) {
+        return Number(ts) >= ladderCycleStart();
     }
 
     function renderLadders() {
