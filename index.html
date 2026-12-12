@@ -54,19 +54,19 @@
     </style>
 </head>
 <body onclick="initAudio()" ontouchstart="initAudio()">
-
+ 
 <div id="flash-ok"><svg width="120" height="120" fill="white" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg></div>
 <div id="flash-error"><svg width="120" height="120" fill="white" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></div>
-
+ 
 <div class="tab-bar hidden" id="main-nav">
     <button class="tab-btn active" id="nav-op" onclick="showTab('operativa')"><svg viewBox="0 0 24 24"><path d="M13.13 7.11l-4.97 4.97 1.06 1.06 4.97-4.97V15h1.5V6H6.5v1.5h6.63zM20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2z"/></svg>OPERATIVA</button>
     <button class="tab-btn" id="nav-sch" onclick="showTab('schudky')"><svg viewBox="0 0 24 24"><path d="M7 2h2v20H7zM15 2h2v20h-2zM9 5h6v2H9zM9 10h6v2H9zM9 15h6v2H9zM9 20h6v2H9z"/></svg>SCHŮDKY</button>
     <button class="tab-btn" id="nav-iss" onclick="showTab('zavady')"><svg viewBox="0 0 24 24"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.5 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>ZÁVADA/INFO</button>
 </div>
-
+ 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.19.0 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.20.0 (frontend)</div>
     <select id="role-select"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -75,36 +75,36 @@
     </select>
     <div id="auth-section" class="hidden"><input type="password" id="tech-pin" placeholder="ZADEJ PIN" oninput="checkAuth()" maxlength="4" inputmode="numeric"></div>
 </div>
-
+ 
 <div class="card hidden" id="boss-card">
     <h3 style="color:var(--success); margin-top:0;">⭐ PANEL VEDOUCÍHO</h3>
-
+ 
     <div style="display:flex; gap:8px; margin-bottom:15px;">
         <button class="btn" id="boss-tab-btn-board" style="background:var(--primary); margin-bottom:0;" onclick="showBossTab('board')">🚀 ÚKOLY</button>
         <button class="btn" id="boss-tab-btn-loc" style="background:#333; margin-bottom:0;" onclick="showBossTab('loc')">📍 TECHNICI A POLOHA</button>
     </div>
-
+ 
     <div id="boss-tab-board">
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🚀 ZADAT ÚKOL</h4>
         <div id="tech-checkboxes" class="tech-grid"></div>
         <textarea id="boss-task-text" style="min-height:180px;" placeholder="Zadej úkol..."></textarea>
         <button id="btn-boss-task" class="btn" style="background:var(--success);" onclick="submitBossTask()">🚀 ODESLAT ÚKOL</button>
     </div>
-
+ 
     <div id="boss-tab-loc" class="hidden">
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🟢 ONLINE TECHNICI</h4>
         <div id="online-list" style="text-align:left; background:#111; padding:8px; border-radius:4px; margin-bottom:15px; font-size:13px; max-height:180px; overflow-y:auto;"></div>
-
+ 
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">📍 ZJISTIT POLOHU</h4>
         <div id="location-tech-checkboxes" class="tech-grid"></div>
         <button class="btn" style="background:var(--navy);" onclick="requestLocations()">📍 ZJISTIT POLOHU VYBRANÝCH</button>
         <div id="location-results" style="text-align:left; background:#111; padding:8px; border-radius:4px; margin-bottom:15px; font-size:13px; max-height:200px; overflow-y:auto;"></div>
         <button class="btn btn-hold" style="background:#331111; color:var(--danger); border:1px solid var(--danger);" ontouchstart="startHold(event, 'CLEAR_LOC', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'CLEAR_LOC', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress" id="prog-loc"></div>🗑️ SMAZAT HISTORII POLOH (3s)</button>
     </div>
-
+ 
     <button onclick="odhlasit()" style="background:none; border:none; color:red; margin-top:15px; font-weight:bold; font-size:16px;">ODHLÁSIT</button>
 </div>
-
+ 
 <div id="tab-operativa" class="hidden" style="padding-bottom:70px;">
     <button id="btn-refresh" class="btn" style="background:#1a4a4a;" onclick="manualRefresh()">🔄 AKTUALIZOVAT</button>
     <button id="task-bubble" class="hidden" onclick="showPendingTask()" style="position:fixed; bottom:80px; right:16px; width:62px; height:62px; border-radius:50%; background:var(--warning); color:#000; border:3px solid #fff; font-size:26px; z-index:1001; box-shadow:0 2px 10px rgba(0,0,0,0.6); cursor:pointer;">📋</button>
@@ -150,7 +150,7 @@
     <button id="az-stop" class="btn btn-hold hidden" style="background:#222; color:var(--warning); border:2px solid var(--warning);" ontouchstart="startHold(event, 'AZ_STOP', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'AZ_STOP', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress" id="prog-az"></div><span id="az-timer">⏳ AZOR AKTIVNÍ (Podrž 3s)</span></button>
     <div class="slider-container" id="sos-slider"><div id="sos-text" class="slider-text">>>> SOS PŘEJETÍ >>></div><div id="h-sos" class="slider-handle">🆘</div></div>
     <div class="slider-container" style="border-color:#fff; background:#222; margin-top:10px;" id="call-slider"><div class="slider-text" style="color:#fff;">>>> VOLAT 112 / VEDENÍ >>></div><div id="h-call" class="slider-handle" style="background:#fff; color:#000;">📞</div></div>
-
+ 
     <div class="card" id="history-section">
         <div id="status-area" onclick="processQueue()">
             <div id="status" style="font-weight:bold; font-size:12px; color:var(--success);">ONLINE</div>
@@ -164,7 +164,7 @@
     </div>
     <button class="btn" style="background:#333; margin-top:15px;" onclick="odhlasit()">ODHLÁSIT</button>
 </div>
-
+ 
 <div id="tab-schudky" class="hidden" style="padding-bottom:70px;">
     <div class="card">
         <h3 style="margin-top:0;">🪜 SCHŮDKY A ŽEBŘÍKY</h3>
@@ -179,7 +179,7 @@
         <div id="lad-list"></div>
     </div>
 </div>
-
+ 
 <div id="tab-zavady" class="hidden" style="padding-bottom:70px;">
     <div class="card" style="border: 2px solid var(--danger);">
         <h3 style="margin-top:0; color:var(--danger);">🛠️ ZÁVADA / INFO</h3>
@@ -203,12 +203,12 @@
         <button id="btn-send-issue" class="btn" style="background:var(--danger);" onclick="sendIssueReport()">📧 ODESLAT</button>
     </div>
 </div>
-
+ 
 <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw-3hlkahnX1vdVeaaCAXhgi29SDMkqZxFWLxYhzRnsSG5svd4bwwO0PKZ4DyI0kRn2/exec"; 
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzKKwbR6F8QwwUsPbFxagMb2lGLl0wUsR4BTzWfVbFu7epaFIVlKMnsHh3I4uFLcOd8/exec"; 
     const PINS = {"Král":"2013","Vaibar":"2013","Janča":"2013","Bělíček":"2013","Nový technolog":"5481","Dalibor Čech":"2368","René Russwurm st.":"1798","René Russwurm ml.":"2849","Roman Zámečník":"6984","Marek Slovák":"1179","Martin Kuneš":"2538","David Mirvald":"1099","Petr Illa":"7923","Mirek Švarný":"1739","Lukáš Sem":"4197","Laďa Poledna":"5592","Vojtěch Žihla":"4528","Vojtěch Fuks":"3798"};
     const MAPA_NAZVU = {"KB001":"ROZVADĚČ WELLNESS RM.010","KB002":"ROZVADĚČ WEL. OCHLAZOVÁK","KB003":"ROZVADĚČ U KOČÁRKÁRNA","KB004":"ROZVODNA RS 1.1","KB005":"ROZVODNA RS 2.1","KB006":"KOTELNA","KB007":"VZT. BAZÉNOVÁ HALA","KB008":"KGJ. NAŠE","KB009":"VZT. STŘECHA 1","KB010":"VZT. STŘECHA 2","KB011":"VZT. ADROŠ-VRCHNÍ JEDNOTKY","KB012":"HLAVNÍ ROZVODNA","KB013":"BATERKÁRNA","KB014":"VZT. GASTRO","KB015":"ROZVODNA ADROŠ RM0.2","KB016":"SCHNEIDER","KB017":"VZT ADROŠ-SPODNÍ JEDNOTKY","KB018":"ROZVADĚČ KAVÁRNA","KB019":"STROJOVNA VLNY, ATRAKCE","KB020":"ROZVADĚČ RS3.1","KB021":"STROJOVNA ABYSS","KB022":"NOVÝ AREÁL KOTELNA","KB023":"NOVÝ AREÁL VZT","KB024":"NOVÝ A. FILTRY","KB025":"NOVÝ A. STROJ. ČERPADLA","KB026":"JÍMKA PITNÉ VODY","KB027":"REWAT PLASTOVÁ JÍMKA","KB028":"JÍMKA JEZERNÍ VODY","KB029":"ROZVODNA WELL. 2 NP","KB030":"KGJ E.ON","KB031":"VZT WELLNESS","KB032":"TEPELKO","KB033":"OZONGENERÁTOR-ÚPRAVNA","KB034":"ROZVADĚČ RS 2.2","KB035":"ROZVADĚČ- CHODBA GASTRO","KB036":"CHLOROVNA","KB037":"WELLNESS RS 0.3","KB038":"ZÁVLAHA STARÝ AREÁL","KB039":"VRT","KB040":"SHZ","KB044":"ŠACHTA-U BURGERU","KB045":"ŠACHTA- U PARSHALLU","KB046":"ŠACHTA-ROH ŘEKY","KB047":"ŠACHTA-VEDLE MOSTU","KB048":"ŠACHTA POD H5","KB050":"STROJOVNA A","KB051":"STROJOVNA B","KB052":"Tech. míst. Bečka","KB053":"STROJOVNA 2.60","KB054":"STŘECHA 1","KB055":"STŘECHA 2","KB056":"STŘECHA 3","KB057":"ROZVODNA ABYSS","KB058":"SNĚŽNÁ-TECHNICKÁ MÍSTNOST","KB059":"TECHNICKÁ PANORAMA","KB060":"PAROGENERÁTORY/ROZVADĚČ 2.NP","KB061":"TECHNICKÁ-CALDARIUM","KB062":"CHLOROVNA-NOVÝ AREÁL","KB063":"ROZVADĚČ RM 4/1","KB064":"HL. ROZVODNA V NOVÉM AREÁLU","KB065":"FILTR E.ON V TUNELU","KB066":"STROJOVNA U ČESLA","KB077":"ÚPRAVNA VODY-WELLNESS","KB078":"TEPELNÁ CLONA","KB079":"ROZVADĚČ TUTTI FRUTTI","KB080":"ROZVADĚČ RORE","SOS":"🆘 SOS ALARM","work_start":"🚩 START PRÁCE","work_end":"🏁 KONEC PRÁCE","azor_start":"🐕 AZOR START","azor_stop":"🐕 AZOR STOP","azor_alarm":"🚨 AZOR ALARM","issue_report":"🛠️ HLÁŠENÍ ODESLÁNO"};
-
+ 
     // Schůdky a žebříky - QR kód na každém kusu musí obsahovat text ve sloupci "code"
     // (aplikace toleruje malá/velká písmena, mezery a zkrácený zápis, např. "sch1" = SCH01).
     // Stejný seznam je i v Apps Scriptu (konstanta LADDERS) - při změně upravit na obou místech.
@@ -234,7 +234,7 @@
         { code: "SCH19", name: "Wellness - před velínem", type: "Žebřík" },
         { code: "SCH20", name: "VZT hala atrakcí", type: "Schůdky" }
     ];
-
+ 
     // Převede text přečtený z QR na kód schůdku (SCH01-SCH20), nebo vrátí null.
     // Toleruje malá/velká písmena, mezery, pomlčky i doprovodný text ("SCH 1", "sch-01", "SCH01 Pod Účkem").
     function normalizeLadderCode(raw) {
@@ -244,28 +244,28 @@
         const code = 'SCH' + m[1].padStart(2, '0');
         return LADDERS.some(l => l.code === code) ? code : null;
     }
-
+ 
     // Přihlášení zůstane uložené v telefonu, dokud se technik sám neodhlásí tlačítkem ODHLÁSIT.
     // Platnost v hodinách (0 = bez omezení).
     const SESSION_PLATNOST_HODIN = 0;
-
+ 
     // Fotky v záložce ZÁVADA/INFO: zmenšení na delší stranu max. FOTO_MAX_STRANA pixelů, JPEG kvalita FOTO_KVALITA.
     const FOTO_MAX_STRANA = 2048;
     const FOTO_KVALITA = 0.85;
-
+ 
     // Automatické mazání fronty neodeslaných položek na telefonech techniků.
     // FRONTA_MAZAT_HODINY = hodiny, ve kterých se fronta maže (7:00 a 19:00 podle času v telefonu).
     // Smažou se položky vytvořené PŘED poslední takovou hranicí. Co technik zapsal po hranici, zůstane.
     // FRONTA_ZACHOVAT_ZAVADY = true: neodeslaná hlášení závad s fotkami se nikdy nemažou automaticky.
     const FRONTA_MAZAT_HODINY = [7, 19];
     const FRONTA_ZACHOVAT_ZAVADY = false;
-
+ 
     let tech = "", role = "", authPin = "", reader = null, azTimer = null, azorAlarmT = null, frozenLoc = null, bestAccuracyLoc = null, watchId = null, audio = null, queue = [], history = [], processing = false, holdT = null, holdP = 0, snoozedTasks = {}, currentTaskText = "", alarmT = null, batt = "??", handledTaskText = "", azorStarting = false, pendingTaskObj = null;
     let ladderServer = {}, ladderBusy = false;
     let issuePhotos = [null, null, null], fotoPracuje = 0, lastQuotaAlert = 0;
-
+ 
     const MAX_HISTORY = 200;
-
+ 
     // Bezpečné uložení fronty a historie: plná paměť telefonu už nesmí shodit aplikaci.
     function saveQueue() {
         try { localStorage.setItem('q_' + tech, JSON.stringify(queue)); return true; }
@@ -275,18 +275,18 @@
         }
     }
     function saveHistory() { try { localStorage.setItem('h_' + tech, JSON.stringify(history)); } catch (e) {} }
-
+ 
     function fetchWithTimeout(url, options, timeoutMs = 20000) {
         const controller = new AbortController();
         const id = setTimeout(() => controller.abort(), timeoutMs);
         return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(id));
     }
-
+ 
     function escapeHtml(str) {
         if (str === null || str === undefined) return "";
         return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
     }
-
+ 
     function updateBattery() {
         if (navigator.getBattery) {
             navigator.getBattery().then(b => {
@@ -297,74 +297,109 @@
             batt = "N/A";
         }
     }
-
+ 
+    // ---------- POLOHA (GPS) ----------
+    // Poslední zachycené polohy z průběžného sledování (watchPosition), jen z posledních 60 sekund.
+    // Každý bod: { coords, accuracy (metry), ts }.
+    let recentFixes = [];
+    const GPS_DOBRA_PRESNOST = 30;      // m - taková poloha se přijme hned
+    const GPS_CEKANI_MS = 8000;         // nejdéle tolik čekáme na přesnější polohu
+    const GPS_STARE_S = 120;            // starší poloha než 2 minuty se označí jako 'gps-stale'
+ 
+    function pushFix(p) {
+        const now = Date.now();
+        const acc = p.coords.accuracy;
+        if (!Number.isFinite(acc)) return;
+        const fix = { coords: p.coords.latitude + "," + p.coords.longitude, accuracy: acc, ts: now };
+        recentFixes.push(fix);
+        recentFixes = recentFixes.filter(f => now - f.ts <= 60000);
+        frozenLoc = fix;   // poslední známá poloha (pro nouzový případ)
+        return fix;
+    }
+ 
+    // Nejpřesnější poloha ze sledování za posledních maxAgeMs milisekund (nebo null).
+    function bestRecentFix(maxAgeMs) {
+        const now = Date.now();
+        let best = null;
+        for (const f of recentFixes) {
+            if (now - f.ts > maxAgeMs) continue;
+            if (!best || f.accuracy < best.accuracy) best = f;
+        }
+        return best;
+    }
+ 
+    function fixToLoc(f, source) {
+        return { name: null, coords: f.coords, accuracy: Math.round(f.accuracy), ageSeconds: Math.round((Date.now() - f.ts) / 1000), source: source };
+    }
+ 
     function startLocationWatch() {
         if (navigator.geolocation && watchId === null) {
             watchId = navigator.geolocation.watchPosition(
-                (p) => {
-                    const now = Date.now();
-                    frozenLoc = { coords: p.coords.latitude + "," + p.coords.longitude, accuracy: p.coords.accuracy, ts: now };
-                    const acc = p.coords.accuracy;
-                    if (Number.isFinite(acc) && (!bestAccuracyLoc || (now - bestAccuracyLoc.ts) > 20000 || acc < bestAccuracyLoc.accuracy)) {
-                        bestAccuracyLoc = { coords: frozenLoc.coords, accuracy: acc, ts: now };
-                    }
-                },
+                (p) => { pushFix(p); },
                 (err) => { console.warn("Chyba GPS (watch):", err.message); },
                 { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
             );
         }
     }
-
+ 
+    // Nouzová poloha, když se nepodařilo získat žádnou čerstvou: poslední známá poloha.
+    // Je-li starší než 2 minuty, je označená 'gps-stale' (stará, nespolehlivá).
     function fallbackLocation() {
         if (frozenLoc) {
             const age = Math.round((Date.now() - frozenLoc.ts) / 1000);
-            return { name: null, coords: frozenLoc.coords, accuracy: Math.round(frozenLoc.accuracy), ageSeconds: age, source: 'gps-cached' };
+            return { name: null, coords: frozenLoc.coords, accuracy: Math.round(frozenLoc.accuracy), ageSeconds: age, source: age > GPS_STARE_S ? 'gps-stale' : 'gps-cached' };
         }
         return { name: null, coords: null, accuracy: null, ageSeconds: null, source: 'none' };
     }
-
-    // Porovná čerstvě naměřenou polohu (pokud existuje) s nejpřesnější polohou zachycenou
-    // průběžným sledováním (watchPosition) za posledních 20s a vybere tu přesnější
-    // (nižší odchylka v metrech). Řeší případy, kdy první rychlá GPS odpověď je nepřesná
-    // (odhad podle Wi-Fi/sítě), zatímco na pozadí už mezitím dorazil přesnější satelitní fix.
+ 
     function pickBestLocation(liveFix) {
-        const now = Date.now();
-        const watchFix = (bestAccuracyLoc && (now - bestAccuracyLoc.ts) <= 20000)
-            ? { name: null, coords: bestAccuracyLoc.coords, accuracy: Math.round(bestAccuracyLoc.accuracy), ageSeconds: Math.round((now - bestAccuracyLoc.ts) / 1000), source: 'gps-watch-best' }
-            : null;
-
-        if (liveFix && watchFix) {
-            return (liveFix.accuracy <= watchFix.accuracy) ? liveFix : watchFix;
-        }
+        const watchFix = bestRecentFix(20000);
+        const watchLoc = watchFix ? fixToLoc(watchFix, 'gps-watch-best') : null;
+        if (liveFix && watchLoc) return (liveFix.accuracy <= watchLoc.accuracy) ? liveFix : watchLoc;
         if (liveFix) return liveFix;
-        if (watchFix) return watchFix;
+        if (watchLoc) return watchLoc;
         return fallbackLocation();
     }
-
-    function getFreshLocation(timeoutMs = 15000) {
+ 
+    // Získá co nejpřesnější polohu: přijme hned polohu s přesností do 30 m, jinak nejdéle 8 sekund čeká
+    // na lepší a nakonec vezme nejlepší, kterou naměřil (živé měření i sledování na pozadí).
+    // Dřív se bralo první měření, které dorazilo, a to bývá v budově nebo hned po zapnutí GPS hrubý odhad.
+    function getFreshLocation(timeoutMs = GPS_CEKANI_MS) {
         return new Promise((resolve) => {
             if (!navigator.geolocation) { resolve(pickBestLocation(null)); return; }
-            let done = false;
-            const timer = setTimeout(() => { if (!done) { done = true; resolve(pickBestLocation(null)); } }, timeoutMs);
+            let done = false, liveBest = null, poll = null;
+            const finish = () => {
+                if (done) return; done = true;
+                clearTimeout(timer); clearInterval(poll);
+                resolve(pickBestLocation(liveBest));
+            };
+            const timer = setTimeout(finish, timeoutMs);
+            const jeDobra = () => {
+                const w = bestRecentFix(10000);
+                return (liveBest && liveBest.accuracy <= GPS_DOBRA_PRESNOST) || (w && w.accuracy <= GPS_DOBRA_PRESNOST);
+            };
+            poll = setInterval(() => { if (jeDobra()) finish(); }, 400);
             navigator.geolocation.getCurrentPosition(
                 (p) => {
-                    if (done) return; done = true; clearTimeout(timer);
-                    const liveFix = { name: null, coords: p.coords.latitude + "," + p.coords.longitude, accuracy: Math.round(p.coords.accuracy), ageSeconds: 0, source: 'gps-live' };
-                    resolve(pickBestLocation(liveFix));
+                    if (done) return;
+                    pushFix(p);
+                    const cand = { name: null, coords: p.coords.latitude + "," + p.coords.longitude, accuracy: Math.round(p.coords.accuracy), ageSeconds: 0, source: 'gps-live' };
+                    if (!liveBest || cand.accuracy < liveBest.accuracy) liveBest = cand;
+                    if (jeDobra()) finish();
                 },
-                () => { if (done) return; done = true; clearTimeout(timer); resolve(pickBestLocation(null)); },
+                () => { /* chybu neřešíme, počkáme na sledování nebo časový limit */ },
                 { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0 }
             );
         });
     }
-
+ 
     function initAudio() { if(!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); }
     function playAlarmSound() { if(!audio) return; if(audio.state === 'suspended') audio.resume(); let o = audio.createOscillator(); let g = audio.createGain(); o.type = 'square'; o.connect(g); g.connect(audio.destination); o.frequency.setValueAtTime(1500, audio.currentTime); g.gain.setValueAtTime(0.2, audio.currentTime); o.start(); o.stop(audio.currentTime + 0.2); if(navigator.vibrate) navigator.vibrate(300); }
     function playOk() { if(!audio) return; let o = audio.createOscillator(); let g = audio.createGain(); o.connect(g); g.connect(audio.destination); o.frequency.setValueAtTime(800, audio.currentTime); g.gain.setValueAtTime(0.1, audio.currentTime); o.start(); o.stop(audio.currentTime+0.1); if(navigator.vibrate) navigator.vibrate(100); }
     function playErr() { if(!audio) return; let o = audio.createOscillator(); o.type='sawtooth'; o.connect(audio.destination); o.frequency.setValueAtTime(150, audio.currentTime); o.start(); o.stop(audio.currentTime+0.5); if(navigator.vibrate) navigator.vibrate(500); }
     function startAlarm() { if(!alarmT) { playAlarmSound(); alarmT = setInterval(playAlarmSound, 800); document.getElementById('task-box').classList.add('blink-active'); } }
     function stopAlarm() { if(alarmT) { clearInterval(alarmT); alarmT = null; document.getElementById('task-box').classList.remove('blink-active'); } }
-
+ 
     function startAzorAlarm() {
         if (!azorAlarmT) {
             playAlarmSound();
@@ -375,7 +410,7 @@
     function stopAzorAlarm() {
         if (azorAlarmT) { clearInterval(azorAlarmT); azorAlarmT = null; document.getElementById('az-stop').classList.remove('blink-active'); }
     }
-
+ 
     function showTab(t) { 
         document.querySelectorAll('[id^="tab-"]').forEach(x=>x.classList.add('hidden')); 
         document.getElementById('tab-'+t).classList.remove('hidden'); 
@@ -385,14 +420,14 @@
         if(t!=='schudky') stopLadderScanner();
         if(t==='schudky') loadLadders();
     }
-
+ 
     function showBossTab(t) {
         document.getElementById('boss-tab-board').classList.toggle('hidden', t !== 'board');
         document.getElementById('boss-tab-loc').classList.toggle('hidden', t !== 'loc');
         document.getElementById('boss-tab-btn-board').style.background = (t === 'board') ? 'var(--primary)' : '#333';
         document.getElementById('boss-tab-btn-loc').style.background = (t === 'loc') ? 'var(--primary)' : '#333';
     }
-
+ 
     function checkLockStatus() {
         const t = document.getElementById('tech-select').value;
         const pInput = document.getElementById('tech-pin');
@@ -410,26 +445,26 @@
             pInput.placeholder = "ZADEJ PIN";
         }
     }
-
+ 
     function checkAuth() {
         let t = document.getElementById('tech-select').value;
         let pInput = document.getElementById('tech-pin');
         let p = pInput.value;
         let r = document.getElementById('role-select').value;
         if (!t) return;
-
+ 
         const lockKey = 'lock_' + t;
         const lockUntil = parseInt(localStorage.getItem(lockKey) || '0');
         if (Date.now() < lockUntil) { pInput.value = ""; return; }
-
+ 
         if (p.length !== 4) return;
-
+ 
         if (r === "") {
             alert("VYBER ROLI!");
             pInput.value = "";
             return;
         }
-
+ 
         if (PINS[t] !== p) {
             const attemptsKey = 'attempts_' + t;
             let attempts = parseInt(localStorage.getItem(attemptsKey) || '0') + 1;
@@ -448,32 +483,32 @@
             }, 1000);
             return;
         }
-
+ 
         localStorage.removeItem('attempts_' + t);
-
+ 
         const povoleniVedouci = ["Král", "Vaibar", "Janča", "Bělíček"];
         if (r === "VEDOUCÍ" && !povoleniVedouci.includes(t)) {
             alert("PŘÍSTUP ODEPŘEN: Nejste v seznamu vedoucích!");
             pInput.value = "";
             return;
         }
-
+ 
         tech = t;
         role = r;
         authPin = p;
         pInput.value = "";
-
+ 
         // Přihlášení se uloží do telefonu: když telefon stránku uvolní z paměti (např. po focení),
         // technik se po znovunačtení přihlásí automaticky. Končí jen tlačítkem ODHLÁSIT.
         try { localStorage.setItem('aqm_session', JSON.stringify({ tech: t, role: r, pin: p, ts: Date.now() })); } catch (e) {}
-
+ 
         completeLogin();
     }
-
+ 
     // Společná část přihlášení: volá se po zadání PINu i při automatickém obnovení přihlášení.
     function completeLogin() {
         document.getElementById('login-card').classList.add('hidden');
-
+ 
         if (role === "VEDOUCÍ") {
             const grid = document.getElementById('tech-checkboxes');
             const locGrid = document.getElementById('location-tech-checkboxes');
@@ -512,7 +547,7 @@
             obnovitKoncept();
         }
     }
-
+ 
     // Odhlášení jen na výslovné kliknutí. Neodeslaná data zůstávají v telefonu a odešlou se po dalším přihlášení.
     function odhlasit() {
         const cekaji = queue.length;
@@ -523,7 +558,7 @@
         try { localStorage.removeItem('aqm_session'); } catch (e) {}
         location.reload();
     }
-
+ 
     // Čas poslední hranice mazání fronty (nejbližší 7:00 nebo 19:00 v minulosti, podle času v telefonu).
     function posledniHranice() {
         const now = new Date();
@@ -536,7 +571,7 @@
         }
         return best;
     }
-
+ 
     // Automatické mazání fronty při změně směny: smaže neodeslané položky vytvořené před poslední hranicí.
     // Neběží během odesílání (aby se nesmazala položka, která se právě odesílá).
     function zkontrolujAutoMazaniFronty() {
@@ -546,16 +581,16 @@
         let posledni = 0;
         try { posledni = parseInt(localStorage.getItem('qclear_' + tech) || '0') || 0; } catch (e) {}
         if (posledni >= hranice) return;
-
+ 
         const smazat = [], zustane = [];
         queue.forEach(q => {
             const stare = (q.timestamp || 0) < hranice;
             if (stare && !(FRONTA_ZACHOVAT_ZAVADY && q.type === 'issue_report')) smazat.push(q); else zustane.push(q);
         });
-
+ 
         try { localStorage.setItem('qclear_' + tech, String(Date.now())); } catch (e) {}
         if (!smazat.length) return;
-
+ 
         smazat.forEach(q => { if (q.imagesKey) fotoDel(q.imagesKey).catch(() => {}); });
         const smazaneTs = new Set(smazat.map(q => q.timestamp));
         queue = zustane;
@@ -567,7 +602,7 @@
         renderLadders();
         alert('Změna směny: z fronty bylo smazáno ' + smazat.length + ' neodeslaných položek.');
     }
-
+ 
     async function addToQueue(type, code, msg = "", endTime = null, locationOverride = null) {
         const ts = new Date().getTime();
         const loc = locationOverride || await getFreshLocation();
@@ -586,7 +621,7 @@
         }
         processQueue();
     }
-
+ 
     async function processQueue() {
         if (processing || !tech || !navigator.onLine) return;
         processing = true;
@@ -594,7 +629,7 @@
             let p = queue[0];
             try {
                 document.getElementById('status').innerText = "⏳ ODESÍLÁM...";
-
+ 
                 // Fotky hlášení leží v IndexedDB (ve frontě je jen odkaz) - načtou se až těsně před odesláním.
                 let toSend = p;
                 if (p.imagesKey) {
@@ -603,7 +638,7 @@
                     toSend = Object.assign({}, p, { images: imgs || [] });
                 }
                 const maFotky = !!(toSend.images && toSend.images.length);
-
+ 
                 const response = await fetchWithTimeout(SCRIPT_URL, { 
                     method: 'POST', 
                     body: JSON.stringify(toSend)
@@ -659,7 +694,7 @@
                 pendingTaskObj = taskObj;
                 updateTaskBubble();
                 triggerSystemTaskNotification(taskObj.text);
-
+ 
                 if (taskObj.text && taskKey !== handledTaskText && (!snoozedTasks[taskKey] || Date.now() > snoozedTasks[taskKey])) {
                     document.getElementById('task-box').style.display = 'block';
                     let displayText = taskObj.text;
@@ -676,7 +711,7 @@
         processing = false;
         if(queue.length > 0) setTimeout(processQueue, 500);
     }
-
+ 
     function updateTaskBubble() {
         const bubble = document.getElementById('task-bubble');
         if (!bubble) return;
@@ -706,8 +741,8 @@
     console.warn('LocalNotification error:', e);
   }
 }
-
-
+ 
+ 
     // Otevře nevyřízený úkol kdykoliv, na požádání technika - nezávisle na 2h ztlumení.
     function showPendingTask() {
         if (!pendingTaskObj) return;
@@ -721,7 +756,7 @@
         currentTaskText = taskKey;
         startAlarm();
     }
-
+ 
     async function manualRefresh() {
         const btn = document.getElementById('btn-refresh');
         const original = btn.innerText;
@@ -730,7 +765,7 @@
         btn.innerText = "✅ ZKONTROLOVÁNO";
         setTimeout(() => { btn.innerText = original; btn.disabled = false; }, 1000);
     }
-
+ 
     async function sendLocationResponse() {
         try {
             const loc = await getFreshLocation();
@@ -742,34 +777,34 @@
             }) });
         } catch(e) {}
     }
-
+ 
     function updateQueueUI() {
         const qEl = document.getElementById('queue-count');
         if (queue.length > 0) { qEl.classList.remove('hidden'); qEl.innerText = "ČEKÁ NA ODESLÁNÍ: " + queue.length; } 
         else { qEl.classList.add('hidden'); }
     }
-
+ 
     function renderHistory() {
         const b = document.querySelector("#h-table tbody"); if(!b) return; b.innerHTML = ""; 
         [...history].reverse().slice(0, 15).forEach(h => { 
-            const gpsInfo = h.gpsAccuracy ? `<span class="gps-meta">±${h.gpsAccuracy}m${h.gpsAgeSeconds ? ', stáří ' + h.gpsAgeSeconds + 's' : ''}</span>` : '';
+            const gpsInfo = h.gpsAccuracy ? `<span class="gps-meta"${h.gpsAccuracy > 100 ? ' style="color:#ff9800;"' : ''}>${h.gpsAccuracy > 100 ? '⚠️ nepřesná poloha ' : ''}±${h.gpsAccuracy}m${h.gpsAgeSeconds ? ', stáří ' + h.gpsAgeSeconds + 's' : ''}</span>` : '';
             b.innerHTML += `<tr class="${h.status==='ok'?'row-ok':''}"><td>${new Date(h.ts).toLocaleTimeString()}</td><td>${escapeHtml(h.name)}${gpsInfo}</td><td>${h.status==='ok'?'✔️':'⌛'}</td><td><button class="del-item" onclick="deleteHistoryItem(${h.ts})">X</button></td></tr>`; 
         });
     }
-
+ 
     function deleteHistoryItem(ts) {
         history = history.filter(h => h.ts !== ts);
         saveHistory();
         renderHistory();
     }
-
+ 
     function clearHistory() {
         history = [];
         saveHistory();
         renderHistory();
         playOk();
     }
-
+ 
     function startHold(e, v, id=null, step=5.0) {
         if(e.cancelable) e.preventDefault(); if(holdT) clearInterval(holdT); holdP = 0; 
         const btnEl = e.currentTarget;
@@ -803,7 +838,7 @@
     window.addEventListener('touchend', stopHold);
     window.addEventListener('touchcancel', stopHold);
     window.addEventListener('mouseup', stopHold);
-
+ 
     function cancelNelze() { document.getElementById('nelze-setup').style.display = 'none'; document.getElementById('nelze-reason').value = ''; }
     function confirmNelze() {
         const reason = document.getElementById('nelze-reason').value.trim();
@@ -816,7 +851,7 @@
         updateTaskBubble();
         stopAlarm();
     }
-
+ 
     function setupSlider(hId, sId, cb) { 
         const h = document.getElementById(hId), s = document.getElementById(sId); let d = false; 
         const st = () => { d=true; }; 
@@ -824,7 +859,7 @@
         const sp = () => { d=false; h.style.left='4px'; };
         if(h && s){ h.addEventListener('touchstart', st); h.addEventListener('mousedown', st); window.addEventListener('touchmove', e => mv(e.touches[0].clientX)); window.addEventListener('mousemove', e => mv(e.clientX)); window.addEventListener('touchend', sp); window.addEventListener('mouseup', sp); }
     }
-
+ 
     setupSlider('h-sos','sos-slider',() => { addToQueue('SOS','SOS', 'SOS ALARM!'); const s = document.getElementById('sos-slider'), t = document.getElementById('sos-text'); s.classList.add('sos-confirmed'); t.innerText = "✅ SOS ODESLÁNO!"; setTimeout(() => { s.classList.remove('sos-confirmed'); t.innerText = ">>> SOS PŘEJETÍ >>>"; }, 5000); });
     setupSlider('h-work','work-slider',() => { document.getElementById('work-start-setup').style.display = 'block'; }); 
     setupSlider('h-work-end','work-end-slider',()=>handleWork('end')); 
@@ -833,7 +868,7 @@
         let c = prompt("Volat: 1=112, 2=Král, 3=Vaibar, 4=Janča, 5=Bělíček", "1"); 
         if(c==="1") window.location.href="tel:112"; else if(c==="2") window.location.href="tel:+420731164656"; else if(c==="3") window.location.href="tel:+420730890167"; else if(c==="4") window.location.href="tel:+420739713776"; else if(c==="5") window.location.href="tel:+420797880100"
     });
-
+ 
     function cancelWorkStart() { document.getElementById('work-start-setup').style.display = 'none'; document.getElementById('work-start-desc').value = ''; }
     function confirmWorkStart() {
         const desc = document.getElementById('work-start-desc').value.trim();
@@ -842,7 +877,7 @@
         document.getElementById('work-start-desc').value = '';
         handleWork('start', desc);
     }
-
+ 
     function handleWork(t, desc) { 
         if(t==='start'){ 
             addToQueue('work_start', 'work_start', desc || 'Zahájení'); 
@@ -906,7 +941,7 @@
             else { localStorage.removeItem('azor_finish_time'); }
         }
     }
-
+ 
     function startScanner() {
         if(!reader) reader = new ZXing.BrowserMultiFormatReader();
         document.getElementById('cam-container').style.display='block';
@@ -917,10 +952,10 @@
                     stopScanner(); playOk();
                     document.getElementById('flash-ok').style.display='flex';
                     setTimeout(()=>document.getElementById('flash-ok').style.display='none', 800);
-
+ 
                     const note = document.getElementById('scan-note').value;
                     document.getElementById('scan-note').value="";
-
+ 
                     const loc = await getFreshLocation();
                     loc.name = MAPA_NAZVU[c];
                     addToQueue('scan', c, note, null, loc);
@@ -936,34 +971,34 @@
         });
     }
     function stopScanner() { if(reader) reader.reset(); document.getElementById('cam-container').style.display='none'; }
-
+ 
     /* ===== SCHŮDKY A ŽEBŘÍKY ===== */
-
+ 
     // Cyklus kontroly schůdků: nový cyklus začíná každý den v 23:59 (podle času v telefonu).
     // Schůdek je "zkontrolovaný", pokud byl naskenován po posledním 23:59.
     // Stejné nastavení je i v Apps Scriptu (LADDER_RESET_HODINA a LADDER_RESET_MINUTA) - při změně upravit na obou místech.
     const LADDER_RESET_HOUR = 23;
     const LADDER_RESET_MINUTE = 59;
-
+ 
     function ladderCycleStart() {
         const now = new Date();
         const c = new Date(now.getFullYear(), now.getMonth(), now.getDate(), LADDER_RESET_HOUR, LADDER_RESET_MINUTE, 0, 0);
         if (c.getTime() > now.getTime()) c.setDate(c.getDate() - 1);
         return c.getTime();
     }
-
+ 
     function ladderInCycle(ts) {
         return Number(ts) >= ladderCycleStart();
     }
-
+ 
     function renderLadders() {
         const listEl = document.getElementById('lad-list');
         const sumEl = document.getElementById('lad-summary');
         if (!listEl || !sumEl) return;
-
+ 
         const pending = {};
         queue.forEach(q => { if (q.type === 'ladder_scan' && ladderInCycle(q.timestamp)) pending[q.code] = q.timestamp; });
-
+ 
         let done = 0, html = '';
         LADDERS.forEach(l => {
             const s = ladderServer[l.code];
@@ -981,21 +1016,21 @@
             }
             html += `<div class="${cls}"><div class="lad-icon">${icon}</div><div><div class="lad-name">${escapeHtml(l.name)} – ${escapeHtml(l.type)}</div><div class="lad-info">${escapeHtml(l.code)} | ${info}</div></div></div>`;
         });
-
+ 
         const cs = new Date(ladderCycleStart());
         const poznamka = `<div style="font-size:12px; color:#888; margin-bottom:8px;">Aktuální cyklus od ${cs.toLocaleString('cs-CZ')} (nový cyklus začíná každý den v ${LADDER_RESET_HOUR}:${String(LADDER_RESET_MINUTE).padStart(2, '0')})</div>`;
-
+ 
         listEl.innerHTML = poznamka + html;
         sumEl.innerText = done + ' / ' + LADDERS.length + (done === LADDERS.length ? ' ✅ KOMPLET' : '');
         sumEl.style.color = (done === LADDERS.length) ? 'var(--success)' : 'var(--warning)';
     }
-
+ 
     // Překreslení seznamu schůdků v otevřené záložce, ať se v 23:59 sám vynuluje.
     setInterval(() => {
         const tab = document.getElementById('tab-schudky');
         if (tab && !tab.classList.contains('hidden')) renderLadders();
     }, 30000);
-
+ 
     async function loadLadders() {
         renderLadders();
         if (!navigator.onLine || !tech) return;
@@ -1009,7 +1044,7 @@
         } catch (e) { console.warn('loadLadders:', e); }
         renderLadders();
     }
-
+ 
     async function startLadderScanner() {
         stopScanner();
         if (typeof window.zxEnsure === 'function') {
@@ -1037,10 +1072,10 @@
             playOk();
             document.getElementById('flash-ok').style.display = 'flex';
             setTimeout(() => document.getElementById('flash-ok').style.display = 'none', 800);
-
+ 
             const note = document.getElementById('lad-note').value;
             document.getElementById('lad-note').value = '';
-
+ 
             const loc = await getFreshLocation();
             loc.name = '🪜 ' + l.name + ' – ' + l.type;
             await addToQueue('ladder_scan', c, note, null, loc);
@@ -1052,9 +1087,9 @@
         const c = document.getElementById('lad-cam-container');
         if (c) c.style.display = 'none';
     }
-
+ 
     /* ===== FOTKY V ZÁLOŽCE ZÁVADA/INFO ===== */
-
+ 
     // IndexedDB pro fotky: velká data nepatří do localStorage (limit kolem 5 MB).
     function fotoDb() {
         return new Promise((res, rej) => {
@@ -1095,7 +1130,7 @@
             tx.onabort = () => { db.close(); rej(tx.error); };
         });
     }
-
+ 
     // Zmenší fotku (jednu, bez držení ostatních v paměti) na JPEG v textové podobě (data URL).
     // Používá objectURL, ne data URL, takže se velká fotka nekopíruje do textu v paměti.
     function zmensiFotku(file, maxStrana, kvalita) {
@@ -1132,7 +1167,7 @@
             img.src = url;
         });
     }
-
+ 
     function zobrazNahled(i) {
         const pre = document.getElementById('pre-' + (i + 1));
         if (!pre) return;
@@ -1145,7 +1180,7 @@
             pre.style.borderColor = '#666';
         }
     }
-
+ 
     // Zpracování jedné fotky hned po vyfocení: zmenšení, náhled, uložení rozpracovaného stavu do telefonu.
     async function zpracujFotku(input, idx) {
         const file = input.files && input.files[0];
@@ -1168,7 +1203,7 @@
             try { input.value = ''; } catch (e) {}
         }
     }
-
+ 
     function ulozKonceptText() {
         if (!tech) return;
         try {
@@ -1176,7 +1211,7 @@
             localStorage.setItem('koncept_typ_' + tech, document.getElementById('issue-type').value);
         } catch (e) {}
     }
-
+ 
     // Po restartu aplikace vrátí rozepsané hlášení včetně fotek.
     async function obnovitKoncept() {
         try {
@@ -1192,7 +1227,7 @@
             } catch (e) {}
         }
     }
-
+ 
     async function smazatFotky() {
         for (let i = 0; i < 3; i++) {
             issuePhotos[i] = null;
@@ -1200,7 +1235,7 @@
             try { await fotoDel('koncept_' + tech + '_' + i); } catch (e) {}
         }
     }
-
+ 
     async function smazatKoncept() {
         await smazatFotky();
         try {
@@ -1210,7 +1245,7 @@
         document.getElementById('issue-text').value = '';
         document.getElementById('issue-type').value = 'ZÁVADA';
     }
-
+ 
     async function loadOnlineStatus() {
         try {
             const resp = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'get_online', technician: tech, pin: authPin }) });
@@ -1229,7 +1264,7 @@
             document.getElementById('online-list').innerHTML = html;
         } catch(e) {}
     }
-
+ 
     async function requestLocations() {
         const selected = Array.from(document.querySelectorAll('input[name="loc-target-tech"]:checked')).map(cb => cb.value);
         if (!selected.length) { alert("Vyber alespoň jednoho technika!"); return; }
@@ -1239,7 +1274,7 @@
             setTimeout(loadLocationResults, 9000);
         } catch(e) { alert("Chyba při odesílání požadavku."); }
     }
-
+ 
     async function loadLocationResults() {
         try {
             const resp = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'get_locations', technician: tech, pin: authPin }) });
@@ -1256,7 +1291,7 @@
             document.getElementById('location-results').innerHTML = html;
         } catch(e) {}
     }
-
+ 
     async function clearLocationHistory() {
         try {
             const resp = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'clear_locations', technician: tech, pin: authPin }) });
@@ -1266,7 +1301,7 @@
             else alert('Smazání historie poloh se nezdařilo (' + d.status + ').');
         } catch(e) { alert('Chyba při mazání historie poloh: ' + (e.message || e)); }
     }
-
+ 
     async function submitBossTask() { 
         const selected = Array.from(document.querySelectorAll('input[name="target-tech"]:checked')).map(cb => cb.value); 
         const tx = document.getElementById('boss-task-text').value; 
@@ -1277,23 +1312,23 @@
             alert(selected.length > 1 ? ("Společný úkol odeslán " + selected.length + " technikům (každý má vlastní nezávislou odpověď).") : "Úkol odeslán!");
         } catch(e) { alert("Chyba!"); }
     }
-
+ 
     async function sendIssueReport() {
         const text = document.getElementById('issue-text').value.trim();
         const reportType = document.getElementById('issue-type').value;
         const btn = document.getElementById('btn-send-issue');
         if (!text) { alert("Musíte napsat popis!"); return; }
         if (fotoPracuje > 0) { alert("Počkej chvíli, fotka se ještě zpracovává."); return; }
-
+ 
         const timestampSnapshot = Date.now();
-
+ 
         btn.disabled = true; btn.innerText = "⏳ UKLÁDÁM...";
         try {
             const loc = await getFreshLocation();
-
+ 
             // Fotky jsou už zmenšené z doby focení - tady se jen vezmou a uloží.
             const images = issuePhotos.filter(Boolean).map(d => d.split(',')[1]);
-
+ 
             const payload = { 
                 type: 'issue_report', 
                 technician: tech, 
@@ -1309,7 +1344,7 @@
                 timestamp: timestampSnapshot,
                 battery: batt
             };
-
+ 
             if (images.length) {
                 payload.imagesCount = images.length;
                 const klic = 'img_' + tech + '-' + timestampSnapshot;
@@ -1320,10 +1355,10 @@
                     payload.images = images;          // záloha, kdyby IndexedDB nebyla k dispozici
                 }
             }
-
+ 
             queue.push(payload);
             saveQueue();
-
+ 
             history.push({ 
                 ts: timestampSnapshot, 
                 code: 'issue_report', 
@@ -1336,17 +1371,17 @@
             saveHistory();
             renderHistory();
             updateQueueUI();
-
+ 
             // Hlášení je bezpečně ve frontě - rozpracovaný koncept se smaže.
             await smazatKoncept();
-
+ 
             showTab('operativa');
             processQueue();
             playOk(); alert((reportType === 'INFO' ? "Info" : "Závada") + " uložena do fronty!");
         } catch (e) { alert("Chyba: " + e.message); } 
         finally { btn.disabled = false; btn.innerText = "📧 ODESLAT"; }
     }
-
+ 
     async function ackTask() {
         if(currentTaskText) {
             snoozedTasks[currentTaskText] = Date.now() + (2 * 60 * 60 * 1000);
@@ -1356,13 +1391,13 @@
             addToQueue('task_response', 'ACK', 'Úkol ztlumen na 2h');
         }
     }
-
+ 
     /* ===== OFFLINE VRSTVA (přidáno) ===== */
     (function () {
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW:', e));
-
+ 
         const setStatus = () => { const s = document.getElementById('status'); if (s && tech && !navigator.onLine) s.innerText = '📴 OFFLINE – data se ukládají'; };
-
+ 
         // Každý odesílaný záznam dostane uid (proti duplicitám) a sentAt (kdy dorazil na server).
         // Původní čas zápisu zůstává v "timestamp", souřadnice v "location".
         const _fwt = fetchWithTimeout;
@@ -1377,7 +1412,7 @@
             } catch (e) {}
             return _fwt(url, opt, t);
         };
-
+ 
         // Fronta: bez signálu nic neodesílat, při chybě počkat 10 s
         let nextTry = 0;
         const _pq = processQueue;
@@ -1394,7 +1429,7 @@
         // Po návratu do aplikace (např. z fotoaparátu nebo z pozadí) se zkontroluje mazání fronty a fronta se zkusí odeslat hned.
         document.addEventListener('visibilitychange', () => { if (!document.hidden && tech) { zkontrolujAutoMazaniFronty(); nextTry = 0; processQueue(); } });
         setInterval(setStatus, 3000);
-
+ 
         // Nevyřízený úkol přežije restart aplikace bez signálu
         const _utb = updateTaskBubble;
         updateTaskBubble = function () {
@@ -1419,7 +1454,7 @@
             const ZX = 'https://unpkg.com/@zxing/library@0.20.0';
             caches.open('aqm-v10.13.1-offline').then(c => c.match(ZX).then(m => m || fetch(ZX).then(r => { if (r.ok) c.put(ZX, r); }))).catch(() => {});
         }
-
+ 
         
         // Knihovna skeneru: kopie v IndexedDB (nezávisle na service workeru)
         const ZXU = ['https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js', 'https://unpkg.com/@zxing/library@0.20.0'];
@@ -1444,7 +1479,7 @@
             _ss();
         };
     })();
-
+ 
     // Automatické obnovení přihlášení po znovunačtení stránky (musí být až po offline vrstvě výše).
     (function obnovitPrihlaseni() {
         try {
