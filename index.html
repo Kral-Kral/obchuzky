@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.29.1 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.30.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -1120,7 +1120,7 @@
     // Vrací true, když je popis v pořádku. Jinak ukáže hlášku a vrací false.
     function zkontrolujPopis(text, co) {
         if (popisJeSmysluplny(text)) return true;
-        alert('Popis "' + String(text).trim().slice(0, 40) + '" nedává smysl.\nNapiš ' + (co || 'popis') + ' normální větou nebo aspoň dvěma slovy, aby ho šlo přečíst (například: "Netěsnost čerpadla chlorace").');
+        alert('Popis "' + String(text).trim().slice(0, 40) + '" nedává smysl.\nNapiš ' + (co || 'popis') + ' normální větou nebo aspoň dvěma slovy, aby ho šlo přečíst (například: "Netěsní ventil u čerpadla").');
         try { playErr(); } catch (e) {}
         return false;
     }
@@ -2225,6 +2225,118 @@
         }
         ctx.putImageData(img, 0, 0);
     }
+    // ----- čtení čísel z displeje: rozmazání (zničí mřížku pixelů a moaré), nalezení číslic, těsný výřez, zmenšení na vhodnou velikost -----
+    function odcRozmaz(g, w, h, r) {
+        // trojitý box blur (≈ Gaussovo rozmazání), oddělitelný po řádcích a sloupcích
+        let a = Float32Array.from(g), b = new Float32Array(g.length);
+        const okno = 2 * r + 1;
+        for (let pruchod = 0; pruchod < 3; pruchod++) {
+            for (let y = 0; y < h; y++) {
+                let sum = 0; const o = y * w;
+                for (let x = -r; x <= r; x++) sum += a[o + Math.min(w - 1, Math.max(0, x))];
+                for (let x = 0; x < w; x++) {
+                    b[o + x] = sum / okno;
+                    sum += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)];
+                }
+            }
+            for (let x = 0; x < w; x++) {
+                let sum = 0;
+                for (let y = -r; y <= r; y++) sum += b[Math.min(h - 1, Math.max(0, y)) * w + x];
+                for (let y = 0; y < h; y++) {
+                    a[y * w + x] = sum / okno;
+                    sum += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x];
+                }
+            }
+        }
+        return a;
+    }
+    function odcOtsu(g) {
+        const hist = new Array(256).fill(0), n = g.length;
+        for (let i = 0; i < n; i++) hist[Math.max(0, Math.min(255, g[i] | 0))]++;
+        let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+        let sumB = 0, wB = 0, max = -1, thr = 128;
+        for (let t = 0; t < 256; t++) {
+            wB += hist[t]; if (!wB) continue;
+            const wF = n - wB; if (!wF) break;
+            sumB += t * hist[t];
+            const mB = sumB / wB, mF = (sum - sumB) / wF, mezi = wB * wF * (mB - mF) * (mB - mF);
+            if (mezi > max) { max = mezi; thr = t; }
+        }
+        return thr;
+    }
+    // Vrací {x0,y0,x1,y1,invert,gr} (rozmazaný obraz a obdélník kolem číslic) nebo null, když číslice nenajde.
+    function odcNajdiCislice(g, w, h) {
+        const r = Math.max(1, Math.round(h / 200));
+        const gr = odcRozmaz(g, w, h, r);
+        const thr = odcOtsu(gr);
+        let tmave = 0; for (let i = 0; i < gr.length; i++) if (gr[i] <= thr) tmave++;
+        const invert = tmave > gr.length / 2;
+        const ink = new Uint8Array(gr.length);
+        for (let i = 0; i < gr.length; i++) ink[i] = ((gr[i] <= thr) !== invert) ? 1 : 0;
+        const lab = new Uint8Array(gr.length), zas = new Int32Array(gr.length);
+        let X0 = 1e9, Y0 = 1e9, X1 = -1, Y1 = -1, pocet = 0;
+        for (let start = 0; start < ink.length; start++) {
+            if (!ink[start] || lab[start]) continue;
+            let sp = 0, plocha = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+            zas[sp++] = start; lab[start] = 1;
+            while (sp) {
+                const p = zas[--sp], px = p % w, py = (p / w) | 0;
+                plocha++;
+                if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+                if (px > 0 && ink[p - 1] && !lab[p - 1]) { lab[p - 1] = 1; zas[sp++] = p - 1; }
+                if (px < w - 1 && ink[p + 1] && !lab[p + 1]) { lab[p + 1] = 1; zas[sp++] = p + 1; }
+                if (py > 0 && ink[p - w] && !lab[p - w]) { lab[p - w] = 1; zas[sp++] = p - w; }
+                if (py < h - 1 && ink[p + w] && !lab[p + w]) { lab[p + w] = 1; zas[sp++] = p + w; }
+            }
+            const vyska = y1 - y0 + 1;
+            if (vyska > 0.12 * h && vyska < 0.8 * h && plocha > 200) {
+                pocet++;
+                if (x0 < X0) X0 = x0; if (y0 < Y0) Y0 = y0; if (x1 > X1) X1 = x1; if (y1 > Y1) Y1 = y1;
+            }
+        }
+        if (pocet < 2) return null;     // číslo má aspoň dvě číslice
+        return { x0: X0, y0: Y0, x1: X1, y1: Y1, invert: invert, gr: gr };
+    }
+    // Z výřezu videa udělá obraz jen s číslicemi: rozmazaný, tmavý text na světlém, číslice vysoké asi 60 bodů.
+    function odcPripravCislice(prac) {
+        const w = prac.width, h = prac.height;
+        const d = prac.getContext('2d').getImageData(0, 0, w, h).data;
+        const g = new Float32Array(w * h);
+        for (let i = 0, p = 0; i < g.length; i++, p += 4) g[i] = (d[p] * 299 + d[p + 1] * 587 + d[p + 2] * 114) / 1000;
+        // hledání číslic na poloviční velikosti (rychlejší), čtení pak z plného obrazu
+        const w2 = w >> 1, h2 = h >> 1;
+        const g2 = new Float32Array(w2 * h2);
+        for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
+            const p = (2 * y) * w + 2 * x;
+            g2[y * w2 + x] = (g[p] + g[p + 1] + g[p + w] + g[p + w + 1]) / 4;
+        }
+        const f = odcNajdiCislice(g2, w2, h2);
+        if (!f) return null;
+        const m = 10;
+        const x0 = Math.max(0, f.x0 * 2 - m), y0 = Math.max(0, f.y0 * 2 - m), x1 = Math.min(w - 1, f.x1 * 2 + 1 + m), y1 = Math.min(h - 1, f.y1 * 2 + 1 + m);
+        const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+        const vyrez = new Float32Array(cw * ch);
+        for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) vyrez[y * cw + x] = g[(y0 + y) * w + (x0 + x)];
+        const gr = odcRozmaz(vyrez, cw, ch, Math.max(1, Math.round(h / 200)));   // zničí mřížku pixelů displeje
+        let lo = 255, hi = 0;
+        for (let i = 0; i < gr.length; i++) { const v = gr[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+        const rozsah = Math.max(1, hi - lo);
+        const mal = document.createElement('canvas'); mal.width = cw; mal.height = ch;
+        const mc = mal.getContext('2d'), img = mc.createImageData(cw, ch);
+        for (let i = 0; i < gr.length; i++) {
+            let v = ((gr[i] - lo) * 255) / rozsah;
+            if (f.invert) v = 255 - v;
+            const p = i * 4; img.data[p] = img.data[p + 1] = img.data[p + 2] = v; img.data[p + 3] = 255;
+        }
+        mc.putImageData(img, 0, 0);
+        const faktor = 60 / Math.max(1, (f.y1 - f.y0 + 1) * 2);
+        const vw = Math.max(20, Math.round(cw * faktor)), vh = Math.max(20, Math.round(ch * faktor));
+        const out = document.createElement('canvas'); out.width = vw + 40; out.height = vh + 40;
+        const oc = out.getContext('2d'); oc.fillStyle = '#fff'; oc.fillRect(0, 0, out.width, out.height);
+        oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
+        oc.drawImage(mal, 0, 0, cw, ch, 20, 20, vw, vh);
+        return out;
+    }
     async function odcSmycka() {
         if (!odcRunning) return;
         try {
@@ -2235,13 +2347,22 @@
                 const cw = Math.max(20, Math.round(r0.sw * sc)), ch = Math.max(10, Math.round(r0.sh * sc));
                 const prac = document.createElement('canvas'); prac.width = cw; prac.height = ch;
                 prac.getContext('2d').drawImage(v, r0.sx, r0.sy, r0.sw, r0.sh, 0, 0, cw, ch);
-                odcUprav(prac, odcCyklus % 2);
+                const cv = document.getElementById('odc-canvas');
+                // Hlavní cesta: rozmazání + těsný výřez číslic. Každý čtvrtý průchod (a když číslice nenajde) se zkusí původní postup.
+                let tesny = null;
+                if (odcCyklus % 4 !== 3) { try { tesny = odcPripravCislice(prac); } catch (e) { tesny = null; } }
+                if (tesny) {
+                    cv.width = tesny.width; cv.height = tesny.height;
+                    cv.getContext('2d').drawImage(tesny, 0, 0);
+                } else {
+                    odcUprav(prac, odcCyklus % 2);
+                    const okraj = 20;
+                    cv.width = cw + 2 * okraj; cv.height = ch + 2 * okraj;
+                    const ctx = cv.getContext('2d');
+                    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+                    ctx.drawImage(prac, okraj, okraj);
+                }
                 odcCyklus++;
-                const okraj = 20, cv = document.getElementById('odc-canvas');
-                cv.width = cw + 2 * okraj; cv.height = ch + 2 * okraj;
-                const ctx = cv.getContext('2d');
-                ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-                ctx.drawImage(prac, okraj, okraj);
                 const r = await odcWorker.recognize(cv);
                 if (!odcRunning) return;
                 const l = odcLast[odcId];
