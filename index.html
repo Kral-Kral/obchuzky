@@ -1120,7 +1120,7 @@
     // Vrací true, když je popis v pořádku. Jinak ukáže hlášku a vrací false.
     function zkontrolujPopis(text, co) {
         if (popisJeSmysluplny(text)) return true;
-        alert('Popis "' + String(text).trim().slice(0, 40) + '" nedává smysl.\nNapiš ' + (co || 'popis') + ' normální větou nebo aspoň dvěma slovy, aby ho šlo přečíst (například: "Netěsní ventil u čerpadla").');
+        alert('Popis "' + String(text).trim().slice(0, 40) + '" nedává smysl.\nNapiš ' + (co || 'popis') + ' normální větou nebo aspoň dvěma slovy, aby ho šlo přečíst (například: "Netěsnost čerpadla chlorace").');
         try { playErr(); } catch (e) {}
         return false;
     }
