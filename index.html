@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.28.1 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.29.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -250,12 +250,11 @@
  
 <div id="roster-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.96); z-index:3600; flex-direction:column; padding:20px; box-sizing:border-box; overflow-y:auto;">
     <div style="color:#fff; font-weight:bold; font-size:20px; margin-bottom:6px;">Kdo je dnes na směně?</div>
-    <div style="color:#888; font-size:12px; margin-bottom:12px;">Každý člověk na směně vybere své jméno a potvrdí se svým PINem.</div>
+    <div style="color:#888; font-size:12px; margin-bottom:12px;">Každý vybere své jméno a hned zadá svůj PIN. Po posledním PINu se telefon přihlásí.</div>
     <div style="color:#ccc; font-size:14px; margin-bottom:4px;">Počet lidí na směně</div>
     <select id="roster-pocet" onchange="rosterPrekresli()" style="font-size:18px; padding:10px; margin-bottom:12px;"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
     <div id="roster-rows"></div>
     <div id="roster-chyba" style="color:#ff5252; font-size:14px; min-height:20px; margin:8px 0;"></div>
-    <button class="btn" id="roster-ok" onclick="rosterPotvrd()">POTVRDIT SMĚNU</button>
     <button class="btn" id="roster-zpet" style="background:#444; margin-top:12px; display:none;" onclick="rosterZpet()">ZPĚT NA PŘIHLÁŠENÍ</button>
 </div>
  
@@ -873,6 +872,7 @@
         const pin = document.getElementById('vyk-pin').value;
         const chyba = document.getElementById('vyk-chyba');
         if (!jmeno) { chyba.innerText = 'Vyber své jméno.'; return; }
+        if (jePoledneMimoPracovniDobu(jmeno)) { chyba.innerText = jmeno + ' má pracovní dobu jen do 15:30.'; document.getElementById('vyk-pin').value = ''; return; }
         if (pin.length !== 4) { chyba.innerText = 'Zadej čtyřmístný PIN.'; return; }
         const lockKey = 'lock_' + jmeno;
         const lockUntil = parseInt(localStorage.getItem(lockKey) || '0');
@@ -949,16 +949,78 @@
         const pocet = parseInt(document.getElementById('roster-pocet').value) || 3;
         const box = document.getElementById('roster-rows');
         const stare = [];
-        if (!prvni) { box.querySelectorAll('.roster-radek').forEach(r => stare.push({ j: r.querySelector('select').value, p: r.querySelector('input').value })); }
+        if (!prvni) { box.querySelectorAll('.roster-radek').forEach(r => stare.push({ j: r.querySelector('select').value, ok: r.dataset.ok === '1', pin: r.dataset.pin || '' })); }
         // Do výběru patří všichni kromě vedení.
         const moznosti = document.getElementById('tech-select').innerHTML.replace(/<optgroup label="VEDENÍ">.*?<\/optgroup>/s, '');
         let html = '';
         for (let i = 0; i < pocet; i++) {
             html += '<div class="roster-radek" style="margin-bottom:12px;"><select style="font-size:16px; padding:10px; margin-bottom:6px;">' + moznosti + '</select>' +
-                '<input type="password" inputmode="numeric" maxlength="4" placeholder="PIN" autocomplete="off" style="text-align:center; font-size:24px !important; letter-spacing:6px;"></div>';
+                '<input type="password" inputmode="numeric" maxlength="4" placeholder="PIN" autocomplete="off" oninput="rosterPinZadan(this)" style="text-align:center; font-size:24px !important; letter-spacing:6px;"></div>';
         }
         box.innerHTML = html;
-        box.querySelectorAll('.roster-radek').forEach((r, i) => { if (stare[i]) { r.querySelector('select').value = stare[i].j; r.querySelector('input').value = stare[i].p; } });
+        box.querySelectorAll('.roster-radek').forEach((r, i) => {
+            if (stare[i]) {
+                r.querySelector('select').value = stare[i].j;
+                if (stare[i].ok) rosterOznacOk(r, stare[i].pin);
+            }
+        });
+        rosterZkusDokoncit();
+    }
+    function rosterOznacOk(r, pin) {
+        r.dataset.ok = '1'; r.dataset.pin = pin;
+        const sel = r.querySelector('select'), inp = r.querySelector('input');
+        sel.disabled = true; inp.disabled = true; inp.value = '✓ potvrzeno';
+        inp.style.letterSpacing = '0'; inp.style.color = 'var(--success)'; inp.style.borderColor = 'var(--success)';
+    }
+    // Pracovní doba Poledny končí v 15:30: po tomto čase už se nemůže přihlásit ani být vybrán.
+    function jePoledneMimoPracovniDobu(jmeno) {
+        if (!/Poledna/i.test(jmeno || '')) return false;
+        const d = new Date();
+        return d.getHours() * 60 + d.getMinutes() >= 15 * 60 + 30;
+    }
+    // Hned po zadání čtvrté číslice PINu se ověří právě tento člověk.
+    async function rosterPinZadan(inp) {
+        const r = inp.closest ? inp.closest('.roster-radek') : null;
+        if (!r || r.dataset.ok === '1' || inp.value.length !== 4 || r.dataset.bezi === '1') return;
+        const chyba = document.getElementById('roster-chyba');
+        const jmeno = r.querySelector('select').value;
+        chyba.style.color = '#ff5252';
+        if (!jmeno) { chyba.innerText = 'Nejdřív vyber jméno.'; inp.value = ''; return; }
+        const dup = Array.from(document.querySelectorAll('#roster-rows .roster-radek')).some(x => x !== r && x.dataset.ok === '1' && x.querySelector('select').value === jmeno);
+        if (dup) { chyba.innerText = 'Jméno ' + jmeno + ' už je vybrané.'; inp.value = ''; return; }
+        if (jePoledneMimoPracovniDobu(jmeno)) { chyba.innerText = jmeno + ' má pracovní dobu jen do 15:30.'; inp.value = ''; return; }
+        const lockKey = 'lock_' + jmeno;
+        if (Date.now() < parseInt(localStorage.getItem(lockKey) || '0')) { chyba.innerText = 'Příliš mnoho chybných pokusů u jména ' + jmeno + '. Počkej minutu.'; inp.value = ''; return; }
+        const pin = inp.value;
+        r.dataset.bezi = '1'; chyba.style.color = '#aaa'; chyba.innerText = 'Ověřuji PIN…';
+        let v;
+        try { v = await overitPin(jmeno, pin); } catch (e) { v = { stav: 'CHYBA' }; }
+        r.dataset.bezi = '0';
+        chyba.style.color = '#ff5252';
+        if (v.stav === 'OK') {
+            localStorage.removeItem('attempts_' + jmeno);
+            chyba.innerText = '';
+            rosterOznacOk(r, pin);
+            rosterZkusDokoncit();
+            return;
+        }
+        if (v.stav === 'NEZNAMY') chyba.innerText = 'Bez internetu nejde PIN člověka ' + jmeno + ' na tomto telefonu poprvé ověřit.';
+        else if (v.stav === 'CHYBA') chyba.innerText = 'PIN se nepodařilo ověřit. Zkus to znovu.';
+        else {
+            const klic = 'attempts_' + jmeno;
+            const pokusy = parseInt(localStorage.getItem(klic) || '0') + 1;
+            localStorage.setItem(klic, String(pokusy));
+            if (pokusy >= 5) { localStorage.setItem(lockKey, String(Date.now() + 60000)); localStorage.setItem(klic, '0'); }
+            chyba.innerText = 'Špatný PIN: ' + jmeno;
+            try { playErr(); } catch (e) {}
+        }
+        inp.value = '';
+    }
+    // Když jsou všechny řádky potvrzené, telefon se přihlásí sám.
+    function rosterZkusDokoncit() {
+        const radky = Array.from(document.querySelectorAll('#roster-rows .roster-radek'));
+        if (!radky.length || !radky.every(x => x.dataset.ok === '1')) return;
+        rosterPotvrd();
     }
     function rosterZavri() {
         document.getElementById('roster-modal').style.display = 'none';
@@ -988,39 +1050,9 @@
     }
     async function rosterPotvrd() {
         if (rosterBusy) return;
-        const chyba = document.getElementById('roster-chyba');
-        chyba.style.color = '#ff5252';
         const radky = Array.from(document.querySelectorAll('#roster-rows .roster-radek'));
-        const seznam = [], videno = {};
-        for (const r of radky) {
-            const jmeno = r.querySelector('select').value, pin = r.querySelector('input').value;
-            if (!jmeno) { chyba.innerText = 'U každého řádku vyber jméno.'; return; }
-            if (videno[jmeno]) { chyba.innerText = 'Jméno ' + jmeno + ' je vybrané dvakrát.'; return; }
-            if (pin.length !== 4) { chyba.innerText = 'U jména ' + jmeno + ' zadej čtyřmístný PIN.'; return; }
-            videno[jmeno] = true;
-            seznam.push({ jmeno: jmeno, pin: pin });
-        }
-        rosterBusy = true;
-        const tl = document.getElementById('roster-ok');
-        tl.disabled = true; chyba.style.color = '#aaa'; chyba.innerText = 'Ověřuji PINy…';
-        let spatne = [], neznamy = [];
-        try {
-            for (const x of seznam) {
-                const v = await overitPin(x.jmeno, x.pin);
-                if (v.stav === 'NEZNAMY') neznamy.push(x.jmeno);
-                else if (v.stav !== 'OK') spatne.push(x.jmeno);
-            }
-        } catch (e) { rosterBusy = false; tl.disabled = false; chyba.style.color = '#ff5252'; chyba.innerText = 'PINy se nepodařilo ověřit. Zkus to znovu.'; return; }
-        rosterBusy = false; tl.disabled = false;
-        chyba.style.color = '#ff5252';
-        if (spatne.length || neznamy.length) {
-            if (spatne.length) chyba.innerText = 'Špatný PIN: ' + spatne.join(', ');
-            else chyba.innerText = 'Bez internetu se na tomto telefonu nedá ověřit: ' + neznamy.join(', ') + '. Připoj se k internetu.';
-            radky.forEach(rr => { if (spatne.indexOf(rr.querySelector('select').value) !== -1) rr.querySelector('input').value = ''; });
-            playErr();
-            return;
-        }
-        // Všichni potvrzeni.
+        const seznam = radky.filter(x => x.dataset.ok === '1').map(x => ({ jmeno: x.querySelector('select').value, pin: x.dataset.pin }));
+        if (!seznam.length || seznam.length !== radky.length) return;
         const prvni = seznam[0];
         try {
             localStorage.setItem('aqm_roster_ok', rosterKlicLokalne());
@@ -1030,12 +1062,22 @@
         if (jenLogin) {
             tech = prvni.jmeno; role = 'Údržba'; authPin = prvni.pin;
             try { localStorage.setItem('aqm_session', JSON.stringify({ tech: tech, role: role, pin: authPin, ts: Date.now() })); } catch (e) {}
+            // Kdo si telefon nechá, není jasné: první sken se vždy zeptá, kdo ho provádí.
             try { localStorage.removeItem('aqm_vykonavatel'); } catch (e) {}
         }
         rosterZavri();
         rosterOdesliPending();
         if (jenLogin) { try { vykonavatel = null; } catch (e) {} completeLogin(); }
     }
+    // Poledna: v 15:30 končí pracovní doba. Je-li telefon přihlášený na něj, odhlásí se sám.
+    function poledneAutoOdhlaseni() {
+        if (role !== 'Údržba' || !jePoledneMimoPracovniDobu(tech)) return;
+        try { localStorage.removeItem('aqm_session'); localStorage.removeItem('aqm_vykonavatel'); } catch (e) {}
+        alert('Pracovní doba skončila (15:30). Telefon se odhlásí. Další člověk se přihlásí svým jménem a PINem.');
+        location.reload();
+    }
+    setInterval(poledneAutoOdhlaseni, 20000);
+ 
     // Před otevřením kamery (QR sken bodu i žebříku): v roli Údržba se zeptá, kdo obchůzku provádí. Jiný člověk = telefon se na něj přepne.
     function prepniTelefon(kdo) {
         try { localStorage.setItem('aqm_session', JSON.stringify({ tech: kdo.tech, role: role, pin: kdo.pin, ts: Date.now() })); } catch (e) {}
