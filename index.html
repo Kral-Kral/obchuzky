@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.28.0 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.28.1 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -1030,11 +1030,11 @@
         if (jenLogin) {
             tech = prvni.jmeno; role = 'Údržba'; authPin = prvni.pin;
             try { localStorage.setItem('aqm_session', JSON.stringify({ tech: tech, role: role, pin: authPin, ts: Date.now() })); } catch (e) {}
-            try { localStorage.setItem('aqm_vykonavatel', JSON.stringify({ name: prvni.jmeno, pin: prvni.pin, ts: Date.now() })); } catch (e) {}
+            try { localStorage.removeItem('aqm_vykonavatel'); } catch (e) {}
         }
         rosterZavri();
         rosterOdesliPending();
-        if (jenLogin) { try { vykonavatel = { name: prvni.jmeno, pin: prvni.pin, ts: Date.now() }; } catch (e) {} completeLogin(); }
+        if (jenLogin) { try { vykonavatel = null; } catch (e) {} completeLogin(); }
     }
     // Před otevřením kamery (QR sken bodu i žebříku): v roli Údržba se zeptá, kdo obchůzku provádí. Jiný člověk = telefon se na něj přepne.
     function prepniTelefon(kdo) {
