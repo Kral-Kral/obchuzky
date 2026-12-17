@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.24.1 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.25.1 (frontend)</div>
     <select id="role-select"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -245,6 +245,16 @@
         <div id="odc-list"></div>
         <button id="odc-send" class="btn" style="background:var(--success); margin-top:10px;" onclick="odcOdeslat()">📧 ODESLAT ODEČTY</button>
     </div>
+</div>
+ 
+<div id="vyk-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.94); z-index:3500; flex-direction:column; justify-content:center; padding:20px; box-sizing:border-box;">
+    <div style="color:#fff; font-weight:bold; font-size:20px; margin-bottom:6px;">Kdo provádí obchůzku?</div>
+    <div id="vyk-info" style="color:#888; font-size:12px; margin-bottom:14px;">Vyber své jméno a zadej svůj PIN.</div>
+    <select id="vyk-jmeno" style="font-size:18px; padding:12px; margin-bottom:12px;"></select>
+    <input type="password" inputmode="numeric" maxlength="4" id="vyk-pin" placeholder="PIN" autocomplete="off" style="text-align:center; font-size:30px !important; letter-spacing:8px;">
+    <div id="vyk-chyba" style="color:#ff5252; font-size:14px; min-height:20px; margin:8px 0;"></div>
+    <button class="btn" id="vyk-ok" onclick="vykPotvrd()">POTVRDIT</button>
+    <button class="btn" style="background:#444; margin-top:12px;" onclick="vykZrus()">ZRUŠIT (sken se nezapíše)</button>
 </div>
  
 <div id="odc-edit" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:3000; flex-direction:column; justify-content:center; padding:16px; box-sizing:border-box;">
@@ -756,7 +766,7 @@
             ? ('Čeká na odeslání: ' + cekaji + '. Data se neztratí, odešlou se po dalším přihlášení. Opravdu se odhlásit?')
             : 'Opravdu se odhlásit?';
         if (!confirm(zprava)) return;
-        try { localStorage.removeItem('aqm_session'); } catch (e) {}
+        try { localStorage.removeItem('aqm_session'); localStorage.removeItem('aqm_vykonavatel'); } catch (e) {}
         location.reload();
     }
  
@@ -804,11 +814,85 @@
         alert('Změna směny: z fronty bylo smazáno ' + smazat.length + ' neodeslaných položek.');
     }
  
-    async function addToQueue(type, code, msg = "", endTime = null, locationOverride = null) {
+ 
+    // ---------- ÚDRŽBA: kdo provádí obchůzku ----------
+    // Údržbáři sdílejí jeden telefon. V roli Údržba se při skenu zeptáme, kdo obchůzku provádí (jméno + jeho PIN).
+    // Sken se zapíše na vybraného člověka. Dokud skeny následují do 10 minut po sobě, neptáme se znovu.
+    const VYKONAVATEL_PAUZA_MIN = 10;
+    let vykonavatel = null, vykResolve = null, vykBusy = false;
+    try { const rv = JSON.parse(localStorage.getItem('aqm_vykonavatel') || 'null'); if (rv && rv.name && rv.pin && rv.ts) vykonavatel = rv; } catch (e) {}
+    function vykUloz() { try { if (vykonavatel) localStorage.setItem('aqm_vykonavatel', JSON.stringify(vykonavatel)); else localStorage.removeItem('aqm_vykonavatel'); } catch (e) {} }
+    // Vrací { tech, pin } pro zápis skenu, nebo null, když technik okno zavřel (sken se pak nezapíše).
+    function zjistiVykonavatele() {
+        if (role !== 'Údržba') return Promise.resolve({ tech: tech, pin: authPin });
+        if (vykonavatel && (Date.now() - vykonavatel.ts) <= VYKONAVATEL_PAUZA_MIN * 60000) {
+            vykonavatel.ts = Date.now(); vykUloz();
+            return Promise.resolve({ tech: vykonavatel.name, pin: vykonavatel.pin });
+        }
+        return new Promise(resolve => {
+            vykResolve = resolve;
+            const sel = document.getElementById('vyk-jmeno');
+            const predtim = vykonavatel ? vykonavatel.name : tech;
+            // Nabídka je celý seznam jmen z přihlašovací obrazovky; kdokoli si musí zadat vlastní PIN.
+            sel.innerHTML = '<option value="">-- VYBER JMÉNO --</option>' + document.getElementById('tech-select').innerHTML.replace('<option value="">-- VYBER JMÉNO --</option>', '');
+            sel.value = predtim || '';
+            document.getElementById('vyk-pin').value = '';
+            document.getElementById('vyk-chyba').innerText = '';
+            document.getElementById('vyk-info').innerText = vykonavatel ? 'Od posledního skenu uplynulo víc než ' + VYKONAVATEL_PAUZA_MIN + ' minut. Potvrď znovu PINem.' : 'Vyber své jméno a zadej svůj PIN.';
+            document.getElementById('vyk-modal').style.display = 'flex';
+            setTimeout(() => { try { document.getElementById('vyk-pin').focus(); } catch (e) {} }, 150);
+        });
+    }
+    function vykZavri(vysledek) {
+        document.getElementById('vyk-modal').style.display = 'none';
+        document.getElementById('vyk-pin').value = '';
+        const r = vykResolve; vykResolve = null;
+        if (r) r(vysledek);
+    }
+    function vykZrus() { vykZavri(null); }
+    async function vykPotvrd() {
+        if (vykBusy) return;
+        const jmeno = document.getElementById('vyk-jmeno').value;
+        const pin = document.getElementById('vyk-pin').value;
+        const chyba = document.getElementById('vyk-chyba');
+        if (!jmeno) { chyba.innerText = 'Vyber své jméno.'; return; }
+        if (pin.length !== 4) { chyba.innerText = 'Zadej čtyřmístný PIN.'; return; }
+        const lockKey = 'lock_' + jmeno;
+        const lockUntil = parseInt(localStorage.getItem(lockKey) || '0');
+        if (Date.now() < lockUntil) { chyba.innerText = 'Příliš mnoho chybných pokusů. Počkej minutu.'; document.getElementById('vyk-pin').value = ''; return; }
+        vykBusy = true;
+        const tlacitko = document.getElementById('vyk-ok');
+        tlacitko.disabled = true; chyba.style.color = '#aaa'; chyba.innerText = 'Ověřuji PIN…';
+        try {
+            const v = await overitPin(jmeno, pin);
+            chyba.style.color = '#ff5252';
+            if (v.stav === 'NEZNAMY') {
+                chyba.innerText = 'Bez internetu nejde PIN tohoto člověka na tomto telefonu poprvé ověřit.';
+                document.getElementById('vyk-pin').value = '';
+                return;
+            }
+            if (v.stav !== 'OK') {
+                const attemptsKey = 'attempts_' + jmeno;
+                const attempts = parseInt(localStorage.getItem(attemptsKey) || '0') + 1;
+                localStorage.setItem(attemptsKey, String(attempts));
+                playErr();
+                if (attempts >= 5) { localStorage.setItem(lockKey, String(Date.now() + 60000)); localStorage.setItem(attemptsKey, '0'); chyba.innerText = 'Špatný PIN. Zámek na 1 minutu.'; }
+                else chyba.innerText = 'Špatný PIN.';
+                document.getElementById('vyk-pin').value = '';
+                return;
+            }
+            localStorage.removeItem('attempts_' + jmeno);
+            vykonavatel = { name: jmeno, pin: pin, ts: Date.now() };
+            vykUloz();
+            vykZavri({ tech: jmeno, pin: pin });
+        } finally { vykBusy = false; tlacitko.disabled = false; }
+    }
+ 
+    async function addToQueue(type, code, msg = "", endTime = null, locationOverride = null, kdo = null) {
         const ts = new Date().getTime();
         const loc = locationOverride || await getFreshLocation();
         const item = {
-            type, code, technician: tech, role, pin: authPin, message: msg,
+            type, code, technician: kdo ? kdo.tech : tech, role, pin: kdo ? kdo.pin : authPin, message: msg,
             location: loc.coords, locationName: loc.name || null,
             gpsAccuracy: loc.accuracy, gpsAgeSeconds: loc.ageSeconds, locationSource: loc.source,
             timestamp: ts, battery: batt, endTime
@@ -1163,7 +1247,9 @@
  
                     const loc = await getFreshLocation();
                     loc.name = MAPA_NAZVU[c];
-                    addToQueue('scan', c, note, null, loc);
+                    const kdo = await zjistiVykonavatele();
+                    if (!kdo) { document.getElementById('scan-note').value = note; alert('Sken nebyl zapsán. Naskenuj kód znovu a vyber, kdo provádí obchůzku.'); return; }
+                    addToQueue('scan', c, note, null, loc, kdo);
                 } else if (normalizeLadderCode(c)) {
                     stopScanner(); playErr();
                     alert('Tohle je schůdek / žebřík. Naskenuj ho v záložce SCHŮDKY.');
@@ -1283,7 +1369,9 @@
  
             const loc = await getFreshLocation();
             loc.name = '🪜 ' + l.name + ' – ' + l.type;
-            await addToQueue('ladder_scan', c, note, null, loc);
+            const kdo = await zjistiVykonavatele();
+            if (!kdo) { document.getElementById('lad-note').value = note; alert('Sken nebyl zapsán. Naskenuj žebřík znovu a vyber, kdo provádí obchůzku.'); return; }
+            await addToQueue('ladder_scan', c, note, null, loc, kdo);
             renderLadders();
         });
     }
