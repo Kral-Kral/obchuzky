@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.23.3 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.23.4 (frontend)</div>
     <select id="role-select"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -160,7 +160,7 @@
     <button class="btn" style="background:var(--navy);" onclick="startScanner()">QR SKEN BODU</button>
     <div id="cam-container" style="display:none; padding: 10px; background: #222; border-radius: 8px;">
         <video id="video" style="width:100%; background:#000;"></video>
-        <button id="torch-main" class="btn" style="background:#444; margin-top:10px;" onclick="prisvit('video','torch-main')">💡 PŘÍSVIT</button>
+        <button id="torch-main" class="btn" style="background:#444; margin-top:10px;" onclick="prisvit('video','torch-main')">💡 ZAPNOUT PŘÍSVIT</button>
         <button class="btn" style="background:var(--danger); margin-top:10px;" onclick="stopScanner()">❌ ZAVŘÍT SKENER</button>
     </div>
     <div class="slider-container slider-azor" id="azor-slider"><div class="slider-text">POTÁHNI PRO AZORA</div><div id="h-azor" class="slider-handle">🐕</div></div>
@@ -196,7 +196,7 @@
         <button class="btn" style="background:var(--navy);" onclick="startLadderScanner()">QR SKEN SCHŮDKŮ / ŽEBŘÍKU</button>
         <div id="lad-cam-container" style="display:none; padding: 10px; background: #222; border-radius: 8px; margin-bottom:10px;">
             <video id="lad-video" style="width:100%; background:#000;"></video>
-            <button id="torch-lad" class="btn" style="background:#444; margin-top:10px;" onclick="prisvit('lad-video','torch-lad')">💡 PŘÍSVIT</button>
+            <button id="torch-lad" class="btn" style="background:#444; margin-top:10px;" onclick="prisvit('lad-video','torch-lad')">💡 ZAPNOUT PŘÍSVIT</button>
             <button class="btn" style="background:var(--danger); margin-top:10px;" onclick="stopLadderScanner()">❌ ZAVŘÍT SKENER</button>
         </div>
         <button class="btn" style="background:#1a4a4a;" onclick="loadLadders()">🔄 AKTUALIZOVAT SEZNAM</button>
@@ -1106,7 +1106,7 @@
             }
         });
     }
-    function stopScanner() { if(reader) reader.reset(); document.getElementById('cam-container').style.display='none'; }
+    function stopScanner() { if(reader) reader.reset(); document.getElementById('cam-container').style.display='none'; prisvitReset('torch-main'); }
  
     /* ===== SCHŮDKY A ŽEBŘÍKY ===== */
  
@@ -1222,6 +1222,7 @@
         if (reader) reader.reset();
         const c = document.getElementById('lad-cam-container');
         if (c) c.style.display = 'none';
+        prisvitReset('torch-lad');
     }
  
     /* ===== FOTKY V ZÁLOŽCE ZÁVADA/INFO ===== */
@@ -1709,7 +1710,7 @@
         try { stopScanner(); } catch (e) {}
         try { stopLadderScanner(); } catch (e) {}
         odcId = id; odcPoslednicet = ''; odcShoda = 0; odcHistorie = []; odcCyklus = 0;
-        const t0 = document.getElementById('odc-torch'); if (t0) t0.innerText = '💡 PŘÍSVIT';
+        prisvitReset('odc-torch');
         const m = odcSeznam().find(x => x.id === id);
         document.getElementById('odc-cam-title').innerText = m ? m.name : '';
         document.getElementById('odc-found').style.display = 'none';
@@ -1734,6 +1735,7 @@
         if (odcStream) { try { odcStream.getTracks().forEach(t => t.stop()); } catch (e) {} odcStream = null; }
         const v = document.getElementById('odc-video'); if (v) { try { v.srcObject = null; } catch (e) {} }
         const c = document.getElementById('odc-cam'); if (c) c.style.display = 'none';
+        prisvitReset('odc-torch');
     }
     // Z textu vybere číslo. Má-li měřidlo minulou hodnotu, dá se přednost číslu se stejným počtem číslic.
     function odcVytahniCislo(txt, ocekavanePocet) {
@@ -1828,7 +1830,15 @@
         } catch (e) { console.warn('odcSmycka:', e); }
         if (odcRunning) setTimeout(odcSmycka, 150);
     }
-    // Přísvit (svítilna telefonu) pro kameru s daným video prvkem. Funguje na telefonech a prohlížečích, které ho z webu povolují (Android Chrome ano, iPhone zpravidla ne).
+    // Přísvit (svítilna telefonu) pro kameru s daným video prvkem. Druhé klepnutí ho vypne. Funguje na telefonech a prohlížečích, které ho z webu povolují (Android Chrome ano, iPhone zpravidla ne).
+    function prisvitPopisek(tlacitkoId, zapnuto) {
+        const b = document.getElementById(tlacitkoId);
+        if (!b) return;
+        const kratky = (tlacitkoId === 'odc-torch');
+        b.innerText = zapnuto ? (kratky ? '💡 VYPNOUT' : '💡 VYPNOUT PŘÍSVIT') : (kratky ? '💡 PŘÍSVIT' : '💡 ZAPNOUT PŘÍSVIT');
+        b.style.background = zapnuto ? '#b38600' : '#444';
+    }
+    function prisvitReset(tlacitkoId) { prisvitPopisek(tlacitkoId, false); }
     async function prisvit(videoId, tlacitkoId) {
         const v = document.getElementById(videoId);
         const stream = v && v.srcObject;
@@ -1837,13 +1847,15 @@
         let caps = {};
         try { caps = track.getCapabilities ? track.getCapabilities() : {}; } catch (e) {}
         if (!caps.torch) { alert('Tento telefon nebo prohlížeč nedovoluje zapnout přísvit z aplikace.'); return; }
-        const zapnout = !track._aqmPrisvit;
+        let aktualne = !!track._aqmPrisvit;
+        try { const st = track.getSettings ? track.getSettings() : {}; if (typeof st.torch === 'boolean') aktualne = st.torch; } catch (e) {}
+        const zapnout = !aktualne;
         try {
-            await track.applyConstraints({ advanced: [{ torch: zapnout }] });
+            try { await track.applyConstraints({ advanced: [{ torch: zapnout }] }); }
+            catch (e1) { await track.applyConstraints({ torch: zapnout }); }
             track._aqmPrisvit = zapnout;
-            const b = document.getElementById(tlacitkoId);
-            if (b) { b.innerText = zapnout ? '💡 PŘÍSVIT: ZAPNUTÝ' : '💡 PŘÍSVIT'; b.style.background = zapnout ? '#8a6d00' : '#444'; }
-        } catch (e) { alert('Přísvit se nepodařilo zapnout.'); }
+            prisvitPopisek(tlacitkoId, zapnout);
+        } catch (e) { alert('Přísvit se nepodařilo ' + (zapnout ? 'zapnout.' : 'vypnout.')); }
     }
  
     // Hodnotu v seznamu lze změnit jen přes posuvník (telefon v kapse nic nepřepíše).
