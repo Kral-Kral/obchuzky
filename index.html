@@ -13,6 +13,9 @@
         input, select, textarea, #task-text, #boss-task-text { font-size: 20px !important; font-weight: bold; width: 100%; box-sizing: border-box; background: #222; color: #fff; border: 1px solid #444; padding: 12px; margin: 5px 0; border-radius: 4px; }
         input:disabled, button:disabled { opacity: 0.5; }
         @keyframes border-blink { 0% { border-color: var(--warning); } 50% { border-color: #fff; } 100% { border-color: var(--warning); } }
+        @keyframes work-blink { 0% { background: #3a2000; border-color: var(--warning); box-shadow: 0 0 0 rgba(255,159,10,0); } 50% { background: #ff9f0a; border-color: #fff; box-shadow: 0 0 18px rgba(255,159,10,0.9); } 100% { background: #3a2000; border-color: var(--warning); box-shadow: 0 0 0 rgba(255,159,10,0); } }
+        #work-card.work-blink { animation: work-blink 0.8s infinite; border-width: 4px; }
+        #work-card.work-blink #work-status { color: #fff; text-shadow: 0 0 6px #000; }
         .blink-active { animation: border-blink 0.6s infinite; border-width: 5px !important; }
         .tech-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #222; padding: 10px; border: 1px solid #444; max-height: 200px; overflow-y: auto; text-align: left; margin: 10px 0; }
         .tech-item { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: bold; color: #bbb; }
@@ -66,7 +69,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.20.0 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.21.0 (frontend)</div>
     <select id="role-select"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -123,7 +126,7 @@
         <button class="btn" style="background:var(--danger);" onclick="confirmNelze()">✅ POTVRDIT NELZE</button>
         <button class="btn" style="background:#444;" onclick="cancelNelze()">ZPĚT</button>
     </div>
-    <div class="card">
+    <div class="card" id="work-card">
         <div id="work-status" style="font-weight:bold; color:var(--primary); font-size:16px;">PŘIPRAVEN</div>
         <div class="slider-container slider-work" id="work-slider"><div class="slider-text">>>> START PRÁCE >>></div><div id="h-work" class="slider-handle">🚩</div></div>
         <div class="slider-container slider-end hidden" id="work-end-slider"><div class="slider-text">>>> KONEC PRÁCE >>></div><div id="h-work-end" class="slider-handle">🏁</div></div>
@@ -885,12 +888,14 @@
             document.getElementById('work-slider').classList.add('hidden'); 
             document.getElementById('work-end-slider').classList.remove('hidden'); 
             document.getElementById('work-status').innerText = 'PRACUJE: ' + (desc || 'Zahájení');
+            document.getElementById('work-card').classList.add('work-blink');
         } else { 
             addToQueue('work_end', 'work_end', 'Ukončení'); 
             localStorage.removeItem('work_'+tech);
             document.getElementById('work-slider').classList.remove('hidden'); 
             document.getElementById('work-end-slider').classList.add('hidden'); 
             document.getElementById('work-status').innerText = 'PŘIPRAVEN';
+            document.getElementById('work-card').classList.remove('work-blink');
         } 
     }
     function checkRunningWork() {
@@ -902,6 +907,7 @@
                     document.getElementById('work-slider').classList.add('hidden');
                     document.getElementById('work-end-slider').classList.remove('hidden');
                     document.getElementById('work-status').innerText = 'PRACUJE: ' + (w.desc || '');
+                    document.getElementById('work-card').classList.add('work-blink');
                 }
             }
         } catch(e) {}
