@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.30.0 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.31.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -246,6 +246,14 @@
         <div id="odc-list"></div>
         <button id="odc-send" class="btn" style="background:var(--success); margin-top:10px;" onclick="odcOdeslat()">📧 ODESLAT ODEČTY</button>
     </div>
+</div>
+ 
+<div id="pocasi-pruh" onclick="pocasiOtevri()" style="display:none; position:fixed; top:0; left:0; right:0; z-index:3900; background:#ff9800; color:#000; font-weight:bold; font-size:14px; text-align:center; padding:8px 6px; cursor:pointer;">⚠️ VÝSTRAHA POČASÍ – klepni pro podrobnosti</div>
+<div id="pocasi-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.97); z-index:4000; flex-direction:column; padding:20px; box-sizing:border-box; overflow-y:auto;">
+    <div id="pocasi-nadpis" style="color:#ff9800; font-weight:bold; font-size:26px; margin-bottom:14px;">⚠️ VÝSTRAHA POČASÍ</div>
+    <div id="pocasi-seznam" style="color:#fff; font-size:20px; line-height:1.5; margin-bottom:16px;"></div>
+    <div id="pocasi-pokyn" style="color:#ffcc80; font-size:18px; margin-bottom:24px;"></div>
+    <button class="btn" style="background:#ff9800; color:#000;" onclick="pocasiPotvrd()">ROZUMÍM</button>
 </div>
  
 <div id="roster-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.96); z-index:3600; flex-direction:column; padding:20px; box-sizing:border-box; overflow-y:auto;">
@@ -721,6 +729,7 @@
     // Společná část přihlášení: volá se po zadání PINu i při automatickém obnovení přihlášení.
     function completeLogin() {
         document.getElementById('login-card').classList.add('hidden');
+        pocasiSpust();
  
         if (role === "VEDOUCÍ") {
             const grid = document.getElementById('tech-checkboxes');
@@ -1123,6 +1132,59 @@
         alert('Popis "' + String(text).trim().slice(0, 40) + '" nedává smysl.\nNapiš ' + (co || 'popis') + ' normální větou nebo aspoň dvěma slovy, aby ho šlo přečíst (například: "Netěsní ventil u čerpadla").');
         try { playErr(); } catch (e) {}
         return false;
+    }
+ 
+    // ---------- VÝSTRAHA POČASÍ: okno pro všechny přihlášené (bouřka, silný déšť, vítr) ----------
+    let pocasiAlarmT = null, pocasiVystraha = null, pocasiSpusteno = false;
+    function pocasiAckId() { try { return localStorage.getItem('aqm_pocasi_ack') || ''; } catch (e) { return ''; } }
+    function pocasiZastavZvuk() { if (pocasiAlarmT) { clearInterval(pocasiAlarmT); pocasiAlarmT = null; } }
+    function pocasiZvuk() {
+        pocasiZastavZvuk();
+        let n = 0;
+        const hraj = () => { try { playAlarmSound(); } catch (e) {} if (++n >= 20) pocasiZastavZvuk(); };
+        hraj(); pocasiAlarmT = setInterval(hraj, 2500);
+    }
+    function pocasiVykresli(v) {
+        const silna = v.polozky.some(p => p.stupen >= 2);
+        document.getElementById('pocasi-nadpis').innerText = silna ? '⚠️ SILNÁ VÝSTRAHA POČASÍ' : '⚠️ VÝSTRAHA POČASÍ';
+        document.getElementById('pocasi-nadpis').style.color = silna ? '#ff5252' : '#ff9800';
+        document.getElementById('pocasi-seznam').innerHTML = v.polozky.map(p => '<div style="margin-bottom:10px;">' + (p.typ === 'BOURKA' ? '⛈️ ' : p.typ === 'DEST' ? '🌧️ ' : '💨 ') + escapeHtml(p.text) + '</div>').join('');
+        document.getElementById('pocasi-pokyn').innerText = v.pokyn || '';
+        const pruh = document.getElementById('pocasi-pruh');
+        pruh.style.background = silna ? '#ff5252' : '#ff9800';
+        pruh.innerText = '⚠️ ' + v.polozky.map(p => p.text).join(' • ');
+    }
+    function pocasiOtevri() { if (pocasiVystraha) { pocasiVykresli(pocasiVystraha); document.getElementById('pocasi-modal').style.display = 'flex'; } }
+    function pocasiPotvrd() {
+        try { if (pocasiVystraha) localStorage.setItem('aqm_pocasi_ack', pocasiVystraha.id); } catch (e) {}
+        pocasiZastavZvuk();
+        document.getElementById('pocasi-modal').style.display = 'none';
+    }
+    async function pocasiZkontroluj() {
+        if (!tech || !navigator.onLine) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'get_weather_alert', technician: tech, pin: authPin }) }, 15000);
+            const d = await r.json();
+            if (d.status !== 'OK') return;
+            const v = d.vystraha;
+            if (!v || !v.polozky || !v.polozky.length) {
+                pocasiVystraha = null; pocasiZastavZvuk();
+                document.getElementById('pocasi-pruh').style.display = 'none';
+                document.getElementById('pocasi-modal').style.display = 'none';
+                return;
+            }
+            pocasiVystraha = v;
+            pocasiVykresli(v);
+            document.getElementById('pocasi-pruh').style.display = 'block';
+            const otevrene = document.getElementById('pocasi-modal').style.display === 'flex';
+            if (!otevrene && pocasiAckId() !== v.id) { document.getElementById('pocasi-modal').style.display = 'flex'; pocasiZvuk(); }
+        } catch (e) {}
+    }
+    function pocasiSpust() {
+        if (pocasiSpusteno) return;
+        pocasiSpusteno = true;
+        setTimeout(pocasiZkontroluj, 2000);
+        setInterval(pocasiZkontroluj, 60000);
     }
  
     async function addToQueue(type, code, msg = "", endTime = null, locationOverride = null, kdo = null) {
