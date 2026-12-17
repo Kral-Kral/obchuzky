@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.23.2 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.23.3 (frontend)</div>
     <select id="role-select"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -160,6 +160,7 @@
     <button class="btn" style="background:var(--navy);" onclick="startScanner()">QR SKEN BODU</button>
     <div id="cam-container" style="display:none; padding: 10px; background: #222; border-radius: 8px;">
         <video id="video" style="width:100%; background:#000;"></video>
+        <button id="torch-main" class="btn" style="background:#444; margin-top:10px;" onclick="prisvit('video','torch-main')">💡 PŘÍSVIT</button>
         <button class="btn" style="background:var(--danger); margin-top:10px;" onclick="stopScanner()">❌ ZAVŘÍT SKENER</button>
     </div>
     <div class="slider-container slider-azor" id="azor-slider"><div class="slider-text">POTÁHNI PRO AZORA</div><div id="h-azor" class="slider-handle">🐕</div></div>
@@ -195,6 +196,7 @@
         <button class="btn" style="background:var(--navy);" onclick="startLadderScanner()">QR SKEN SCHŮDKŮ / ŽEBŘÍKU</button>
         <div id="lad-cam-container" style="display:none; padding: 10px; background: #222; border-radius: 8px; margin-bottom:10px;">
             <video id="lad-video" style="width:100%; background:#000;"></video>
+            <button id="torch-lad" class="btn" style="background:#444; margin-top:10px;" onclick="prisvit('lad-video','torch-lad')">💡 PŘÍSVIT</button>
             <button class="btn" style="background:var(--danger); margin-top:10px;" onclick="stopLadderScanner()">❌ ZAVŘÍT SKENER</button>
         </div>
         <button class="btn" style="background:#1a4a4a;" onclick="loadLadders()">🔄 AKTUALIZOVAT SEZNAM</button>
@@ -248,7 +250,7 @@
     <div id="odc-cam-title" style="color:#fff; font-weight:bold; font-size:18px; padding:10px;"></div>
     <div style="position:relative; width:100%; flex:1; min-height:0;">
         <video id="odc-video" playsinline muted style="width:100%; height:100%; object-fit:cover; background:#000;"></video>
-        <div style="position:absolute; left:10%; top:40%; width:80%; height:20%; border:3px solid var(--warning); border-radius:6px; box-sizing:border-box; pointer-events:none;"></div>
+        <div id="odc-guide" style="position:absolute; left:10%; top:40%; width:80%; height:20%; border:3px solid var(--warning); border-radius:6px; box-sizing:border-box; pointer-events:none;"></div>
     </div>
     <canvas id="odc-canvas" style="display:none;"></canvas>
     <div id="odc-live" style="color:var(--warning); font-size:34px; font-weight:bold; padding:6px; min-height:44px;"></div>
@@ -262,7 +264,8 @@
         <div class="slider-container slider-work" id="odc-slider-found"><div class="slider-text">&gt;&gt;&gt; POTÁHNI PRO ZAPSÁNÍ &gt;&gt;&gt;</div><div id="h-odc-found" class="slider-handle">✅</div></div>
     </div>
     <div style="display:flex; gap:8px; width:calc(100% - 20px); margin:8px 10px 14px;">
-        <button class="btn" style="background:#444; margin:0;" onclick="odcRucne()">✍️ ZADAT RUČNĚ</button>
+        <button class="btn" style="background:#444; margin:0;" onclick="odcRucne()">✍️ RUČNĚ</button>
+        <button id="odc-torch" class="btn" style="background:#444; margin:0;" onclick="prisvit('odc-video','odc-torch')">💡 PŘÍSVIT</button>
         <button class="btn" style="background:var(--danger); margin:0;" onclick="odcZavriKameru()">❌ ZAVŘÍT</button>
     </div>
 </div>
@@ -1562,6 +1565,7 @@
     };
     // Upozornění: nová hodnota nesmí být menší než minulá. Je-li minulá hodnota aspoň ODC_PRAH_MIN, upozorní i na nárůst o víc než ODC_PRAH_NARUST.
     const ODC_PRAH_MIN = 1000, ODC_PRAH_NARUST = 0.10;
+    let odcHistorie = [], odcCyklus = 0;
     let odcLast = {}, odcDraft = {}, odcWorker = null, odcStream = null, odcRunning = false, odcId = null, odcPoslednicet = "", odcShoda = 0;
  
     function odcSeznam() { return (METERS[role] && METERS[role].list) || []; }
@@ -1704,17 +1708,19 @@
     async function odcOtevriKameru(id) {
         try { stopScanner(); } catch (e) {}
         try { stopLadderScanner(); } catch (e) {}
-        odcId = id; odcPoslednicet = ''; odcShoda = 0;
+        odcId = id; odcPoslednicet = ''; odcShoda = 0; odcHistorie = []; odcCyklus = 0;
+        const t0 = document.getElementById('odc-torch'); if (t0) t0.innerText = '💡 PŘÍSVIT';
         const m = odcSeznam().find(x => x.id === id);
         document.getElementById('odc-cam-title').innerText = m ? m.name : '';
         document.getElementById('odc-found').style.display = 'none';
         document.getElementById('odc-cam').style.display = 'flex';
         odcStav('Spouštím kameru…');
         try {
-            odcStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+            odcStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
             const v = document.getElementById('odc-video');
             v.srcObject = odcStream;
             await v.play();
+            try { await odcStream.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
         } catch (e) { odcZavriKameru(); alert('Kameru se nepodařilo spustit. Zadej hodnotu ručně.'); return; }
         odcStav('Načítám rozpoznávání čísel…');
         try { await odcNactiOcr(); }
@@ -1729,39 +1735,117 @@
         const v = document.getElementById('odc-video'); if (v) { try { v.srcObject = null; } catch (e) {} }
         const c = document.getElementById('odc-cam'); if (c) c.style.display = 'none';
     }
-    function odcVytahniCislo(txt) {
+    // Z textu vybere číslo. Má-li měřidlo minulou hodnotu, dá se přednost číslu se stejným počtem číslic.
+    function odcVytahniCislo(txt, ocekavanePocet) {
         const shody = String(txt || '').replace(/\n/g, ' ').match(/\d[\d\s.,]*\d|\d/g);
         if (!shody) return '';
-        let nej = '', nejC = 0;
-        shody.forEach(s => { const c = s.replace(/\D/g, '').length; if (c > nejC) { nejC = c; nej = s; } });
-        if (nejC < 2) return '';
+        let nej = '', nejSkore = -1;
+        shody.forEach(s => {
+            const c = s.replace(/\D/g, '').length;
+            if (c < 2) return;
+            const skore = c + ((ocekavanePocet && c === ocekavanePocet) ? 100 : 0);
+            if (skore > nejSkore) { nejSkore = skore; nej = s; }
+        });
+        if (!nej) return '';
         return nej.replace(/\s/g, '').replace(',', '.').replace(/[.]+$/, '');
+    }
+    // Výřez videa přesně podle oranžového rámečku (video je v okně oříznuté, proto přepočet na skutečné body obrazu).
+    function odcVyrez(v) {
+        const box = v.getBoundingClientRect();
+        const g = document.getElementById('odc-guide').getBoundingClientRect();
+        const vw = v.videoWidth, vh = v.videoHeight;
+        const scale = Math.max(box.width / vw, box.height / vh);
+        const offX = (box.width - vw * scale) / 2, offY = (box.height - vh * scale) / 2;
+        let sx = (g.left - box.left - offX) / scale, sy = (g.top - box.top - offY) / scale;
+        let sw = g.width / scale, sh = g.height / scale;
+        sx = Math.max(0, Math.min(sx, vw - 2)); sy = Math.max(0, Math.min(sy, vh - 2));
+        sw = Math.max(2, Math.min(sw, vw - sx)); sh = Math.max(2, Math.min(sh, vh - sy));
+        return { sx, sy, sw, sh };
+    }
+    // Úprava obrazu pro čtení: tmavý text na světlém podkladu, bez ohledu na to, jak je displej podsvícený.
+    // varianta 0 = černobílý obraz (Otsu), varianta 1 = jen vyrovnaný jas a kontrast.
+    function odcUprav(cv, varianta) {
+        const ctx = cv.getContext('2d');
+        const img = ctx.getImageData(0, 0, cv.width, cv.height), d = img.data, n = cv.width * cv.height;
+        const g = new Uint8Array(n), hist = new Array(256).fill(0);
+        let soucetJasu = 0;
+        for (let i = 0, p = 0; i < n; i++, p += 4) { const y = ((d[p] * 299 + d[p + 1] * 587 + d[p + 2] * 114) / 1000) | 0; g[i] = y; hist[y]++; soucetJasu += y; }
+        if (varianta === 0) {
+            let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+            let sumB = 0, wB = 0, max = -1, thr = 128;
+            for (let t = 0; t < 256; t++) {
+                wB += hist[t]; if (!wB) continue;
+                const wF = n - wB; if (!wF) break;
+                sumB += t * hist[t];
+                const mB = sumB / wB, mF = (sum - sumB) / wF, mezi = wB * wF * (mB - mF) * (mB - mF);
+                if (mezi > max) { max = mezi; thr = t; }
+            }
+            let tmave = 0; for (let i = 0; i < n; i++) if (g[i] <= thr) tmave++;
+            const invert = tmave > n / 2;
+            for (let i = 0, p = 0; i < n; i++, p += 4) { const v = ((g[i] <= thr) !== invert) ? 0 : 255; d[p] = d[p + 1] = d[p + 2] = v; d[p + 3] = 255; }
+        } else {
+            let lo = 0, hi = 255, acc = 0;
+            for (let t = 0; t < 256; t++) { acc += hist[t]; if (acc >= n * 0.02) { lo = t; break; } }
+            acc = 0;
+            for (let t = 255; t >= 0; t--) { acc += hist[t]; if (acc >= n * 0.02) { hi = t; break; } }
+            const rozsah = Math.max(1, hi - lo);
+            const invert = ((soucetJasu / n) - lo) / rozsah < 0.45;
+            for (let i = 0, p = 0; i < n; i++, p += 4) { let v = Math.max(0, Math.min(255, ((g[i] - lo) * 255) / rozsah)); if (invert) v = 255 - v; d[p] = d[p + 1] = d[p + 2] = v; d[p + 3] = 255; }
+        }
+        ctx.putImageData(img, 0, 0);
     }
     async function odcSmycka() {
         if (!odcRunning) return;
         try {
             const v = document.getElementById('odc-video');
             if (v.videoWidth && odcWorker) {
-                const sw = v.videoWidth * 0.8, sh = v.videoHeight * 0.2;
-                const sx = (v.videoWidth - sw) / 2, sy = (v.videoHeight - sh) / 2;
-                const cv = document.getElementById('odc-canvas');
-                const sc = Math.min(1, 700 / sw);
-                cv.width = Math.round(sw * sc); cv.height = Math.round(sh * sc);
+                const r0 = odcVyrez(v);
+                const sc = Math.min(1.5, 1000 / r0.sw);
+                const cw = Math.max(20, Math.round(r0.sw * sc)), ch = Math.max(10, Math.round(r0.sh * sc));
+                const prac = document.createElement('canvas'); prac.width = cw; prac.height = ch;
+                prac.getContext('2d').drawImage(v, r0.sx, r0.sy, r0.sw, r0.sh, 0, 0, cw, ch);
+                odcUprav(prac, odcCyklus % 2);
+                odcCyklus++;
+                const okraj = 20, cv = document.getElementById('odc-canvas');
+                cv.width = cw + 2 * okraj; cv.height = ch + 2 * okraj;
                 const ctx = cv.getContext('2d');
-                try { ctx.filter = 'grayscale(1) contrast(1.6)'; } catch (e) {}
-                ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+                ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+                ctx.drawImage(prac, okraj, okraj);
                 const r = await odcWorker.recognize(cv);
                 if (!odcRunning) return;
-                const cislo = odcVytahniCislo(r && r.data ? r.data.text : '');
+                const l = odcLast[odcId];
+                const ocek = l ? String(Math.trunc(Number(l.value))).length : 0;
+                const cislo = odcVytahniCislo(r && r.data ? r.data.text : '', ocek);
                 if (cislo) {
                     document.getElementById('odc-live').innerText = cislo;
-                    if (cislo === odcPoslednicet) odcShoda++; else { odcPoslednicet = cislo; odcShoda = 1; }
-                    if (odcShoda >= 2) { odcRunning = false; document.getElementById('odc-found-val').value = cislo; document.getElementById('odc-found').style.display = 'block'; odcStav('Zkontroluj, jestli číslo odpovídá displeji.'); return; }
-                } else { document.getElementById('odc-live').innerText = '…'; odcShoda = 0; }
+                    odcHistorie.push(cislo); if (odcHistorie.length > 6) odcHistorie.shift();
+                    const pocty = {}; odcHistorie.forEach(x => { pocty[x] = (pocty[x] || 0) + 1; });
+                    let vitez = '', vitezPocet = 0;
+                    Object.keys(pocty).forEach(k => { if (pocty[k] > vitezPocet) { vitezPocet = pocty[k]; vitez = k; } });
+                    if (vitezPocet >= 2) { odcRunning = false; document.getElementById('odc-found-val').value = vitez; document.getElementById('odc-found').style.display = 'block'; odcStav('Zkontroluj, jestli číslo odpovídá displeji.'); return; }
+                } else { document.getElementById('odc-live').innerText = '…'; }
             }
         } catch (e) { console.warn('odcSmycka:', e); }
-        if (odcRunning) setTimeout(odcSmycka, 250);
+        if (odcRunning) setTimeout(odcSmycka, 150);
     }
+    // Přísvit (svítilna telefonu) pro kameru s daným video prvkem. Funguje na telefonech a prohlížečích, které ho z webu povolují (Android Chrome ano, iPhone zpravidla ne).
+    async function prisvit(videoId, tlacitkoId) {
+        const v = document.getElementById(videoId);
+        const stream = v && v.srcObject;
+        const track = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+        if (!track) { alert('Kamera ještě neběží. Chvilku počkej a zkus to znovu.'); return; }
+        let caps = {};
+        try { caps = track.getCapabilities ? track.getCapabilities() : {}; } catch (e) {}
+        if (!caps.torch) { alert('Tento telefon nebo prohlížeč nedovoluje zapnout přísvit z aplikace.'); return; }
+        const zapnout = !track._aqmPrisvit;
+        try {
+            await track.applyConstraints({ advanced: [{ torch: zapnout }] });
+            track._aqmPrisvit = zapnout;
+            const b = document.getElementById(tlacitkoId);
+            if (b) { b.innerText = zapnout ? '💡 PŘÍSVIT: ZAPNUTÝ' : '💡 PŘÍSVIT'; b.style.background = zapnout ? '#8a6d00' : '#444'; }
+        } catch (e) { alert('Přísvit se nepodařilo zapnout.'); }
+    }
+ 
     // Hodnotu v seznamu lze změnit jen přes posuvník (telefon v kapse nic nepřepíše).
     function odcZapis(id, txt) {
         const el = document.getElementById('odc-in-' + id);
@@ -1803,7 +1887,7 @@
     setupSlider('h-odc-edit', 'odc-slider-edit', () => odcPotvrdRucne());
     function odcZnovu() {
         document.getElementById('odc-found').style.display = 'none';
-        odcPoslednicet = ''; odcShoda = 0; odcRunning = true;
+        odcPoslednicet = ''; odcShoda = 0; odcHistorie = []; odcRunning = true;
         odcStav('Namiř displej do rámečku, aby byla čísla vidět ostře.');
         odcSmycka();
     }
