@@ -54,6 +54,11 @@
         .lad-icon { font-size: 22px; width: 28px; text-align: center; }
         .lad-name { font-size: 15px; font-weight: bold; }
         .lad-info { font-size: 11px; color: #888; margin-top: 2px; }
+        .odc-item { background: #222; padding: 10px 12px; margin-bottom: 8px; text-align: left; border: 1px solid #555; border-radius: 4px; }
+        .odc-name { font-size: 16px; font-weight: bold; }
+        .odc-unit { font-size: 12px; color: #888; font-weight: normal; }
+        .odc-last { font-size: 12px; color: #888; margin: 2px 0 4px; }
+        .odc-warn { font-size: 12px; color: var(--warning); margin-top: 3px; }
     </style>
 </head>
 <body onclick="initAudio()" ontouchstart="initAudio()">
@@ -65,11 +70,12 @@
     <button class="tab-btn active" id="nav-op" onclick="showTab('operativa')"><svg viewBox="0 0 24 24"><path d="M13.13 7.11l-4.97 4.97 1.06 1.06 4.97-4.97V15h1.5V6H6.5v1.5h6.63zM20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2z"/></svg>OPERATIVA</button>
     <button class="tab-btn" id="nav-sch" onclick="showTab('schudky')"><svg viewBox="0 0 24 24"><path d="M7 2h2v20H7zM15 2h2v20h-2zM9 5h6v2H9zM9 10h6v2H9zM9 15h6v2H9zM9 20h6v2H9z"/></svg>SCHŮDKY</button>
     <button class="tab-btn" id="nav-iss" onclick="showTab('zavady')"><svg viewBox="0 0 24 24"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.5 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>ZÁVADA/INFO</button>
+    <button class="tab-btn hidden" id="nav-odecty" onclick="showTab('odecty')"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>ODEČTY</button>
 </div>
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.22.3 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.23.0 (frontend)</div>
     <select id="role-select"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -220,10 +226,39 @@
     </div>
 </div>
  
+<div id="tab-odecty" class="hidden" style="padding-bottom:70px;">
+    <div class="card">
+        <h3 style="margin-top:0;">📟 ODEČTY MĚŘIDEL</h3>
+        <div id="odc-hint" style="font-size:12px; color:#888; margin-bottom:10px;"></div>
+        <div id="odc-list"></div>
+        <button id="odc-send" class="btn" style="background:var(--success); margin-top:10px;" onclick="odcOdeslat()">📧 ODESLAT ODEČTY</button>
+    </div>
+</div>
+ 
+<div id="odc-cam" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:#000; z-index:3000; flex-direction:column; align-items:center;">
+    <div id="odc-cam-title" style="color:#fff; font-weight:bold; font-size:18px; padding:10px;"></div>
+    <div style="position:relative; width:100%; flex:1; min-height:0;">
+        <video id="odc-video" playsinline muted style="width:100%; height:100%; object-fit:cover; background:#000;"></video>
+        <div style="position:absolute; left:10%; top:40%; width:80%; height:20%; border:3px solid var(--warning); border-radius:6px; box-sizing:border-box; pointer-events:none;"></div>
+    </div>
+    <canvas id="odc-canvas" style="display:none;"></canvas>
+    <div id="odc-live" style="color:var(--warning); font-size:34px; font-weight:bold; padding:6px; min-height:44px;"></div>
+    <div id="odc-cam-status" style="color:#ccc; font-size:13px; padding:0 14px 6px; text-align:center;"></div>
+    <div id="odc-found" style="display:none; width:100%; box-sizing:border-box; padding:10px;">
+        <div style="color:#fff; font-size:13px;">Přečteno:</div>
+        <div id="odc-found-val" style="color:var(--success); font-size:40px; font-weight:bold; margin-bottom:8px;"></div>
+        <div style="display:flex; gap:8px;">
+            <button class="btn" style="background:var(--success); margin:0;" onclick="odcPouzij()">✅ POTVRDIT</button>
+            <button class="btn" style="background:#444; margin:0;" onclick="odcZnovu()">↻ ZNOVU</button>
+        </div>
+    </div>
+    <button class="btn" style="background:var(--danger); width:calc(100% - 20px); margin:8px 10px 14px;" onclick="odcZavriKameru()">❌ ZAVŘÍT KAMERU</button>
+</div>
+ 
 <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwPZx2ZaIrSErhfPgsz6OYrNxbsTz7KgbsYEbN8Myx8Q7JSJklHyeUiFtsmvimG4qQe/exec"; 
     const PINS = {"Král":"2013","Vaibar":"2013","Janča":"2013","Bělíček":"2013","Nový technolog":"5481","Dalibor Čech":"2368","René Russwurm st.":"1798","René Russwurm ml.":"2849","Roman Zámečník":"6984","Marek Slovák":"1179","Martin Kuneš":"2538","David Mirvald":"1099","Petr Illa":"7923","Mirek Švarný":"1739","Lukáš Sem":"4197","Laďa Poledna":"5592","Vojtěch Žihla":"4528","Vojtěch Fuks":"3798"};
-    const MAPA_NAZVU = {"KB001":"ROZVADĚČ WELLNESS RM.010","KB002":"ROZVADĚČ WEL. OCHLAZOVÁK","KB003":"ROZVADĚČ U KOČÁRKÁRNA","KB004":"ROZVODNA RS 1.1","KB005":"ROZVODNA RS 2.1","KB006":"KOTELNA","KB007":"VZT. BAZÉNOVÁ HALA","KB008":"KGJ. NAŠE","KB009":"VZT. STŘECHA 1","KB010":"VZT. STŘECHA 2","KB011":"VZT. ADROŠ-VRCHNÍ JEDNOTKY","KB012":"HLAVNÍ ROZVODNA","KB013":"BATERKÁRNA","KB014":"VZT. GASTRO","KB015":"ROZVODNA ADROŠ RM0.2","KB016":"SCHNEIDER","KB017":"VZT ADROŠ-SPODNÍ JEDNOTKY","KB018":"ROZVADĚČ KAVÁRNA","KB019":"STROJOVNA VLNY, ATRAKCE","KB020":"ROZVADĚČ RS3.1","KB021":"STROJOVNA ABYSS","KB022":"NOVÝ AREÁL KOTELNA","KB023":"NOVÝ AREÁL VZT","KB024":"NOVÝ A. FILTRY","KB025":"NOVÝ A. STROJ. ČERPADLA","KB026":"JÍMKA PITNÉ VODY","KB027":"REWAT PLASTOVÁ JÍMKA","KB028":"JÍMKA JEZERNÍ VODY","KB029":"ROZVODNA WELL. 2 NP","KB030":"KGJ E.ON","KB031":"VZT WELLNESS","KB032":"TEPELKO","KB033":"OZONGENERÁTOR-ÚPRAVNA","KB034":"ROZVADĚČ RS 2.2","KB035":"ROZVADĚČ- CHODBA GASTRO","KB036":"CHLOROVNA","KB037":"WELLNESS RS 0.3","KB038":"ZÁVLAHA STARÝ AREÁL","KB039":"VRT","KB040":"SHZ","KB044":"ŠACHTA-U BURGERU","KB045":"ŠACHTA- U PARSHALLU","KB046":"ŠACHTA-ROH ŘEKY","KB047":"ŠACHTA-VEDLE MOSTU","KB048":"ŠACHTA POD H5","KB050":"STROJOVNA A","KB051":"STROJOVNA B","KB052":"Tech. míst. Bečka","KB053":"STROJOVNA 2.60","KB054":"STŘECHA 1","KB055":"STŘECHA 2","KB056":"STŘECHA 3","KB057":"ROZVODNA ABYSS","KB058":"SNĚŽNÁ-TECHNICKÁ MÍSTNOST","KB059":"TECHNICKÁ PANORAMA","KB060":"PAROGENERÁTORY/ROZVADĚČ 2.NP","KB061":"TECHNICKÁ-CALDARIUM","KB062":"CHLOROVNA-NOVÝ AREÁL","KB063":"ROZVADĚČ RM 4/1","KB064":"HL. ROZVODNA V NOVÉM AREÁLU","KB065":"FILTR E.ON V TUNELU","KB066":"STROJOVNA U ČESLA","KB077":"ÚPRAVNA VODY-WELLNESS","KB078":"TEPELNÁ CLONA","KB079":"ROZVADĚČ TUTTI FRUTTI","KB080":"ROZVADĚČ RORE","SOS":"🆘 SOS ALARM","work_start":"🚩 START PRÁCE","work_end":"🏁 KONEC PRÁCE","azor_start":"🐕 AZOR START","azor_stop":"🐕 AZOR STOP","azor_alarm":"🚨 AZOR ALARM","issue_report":"🛠️ HLÁŠENÍ ODESLÁNO"};
+    const MAPA_NAZVU = {"KB001":"ROZVADĚČ WELLNESS RM.010","KB002":"ROZVADĚČ WEL. OCHLAZOVÁK","KB003":"ROZVADĚČ U KOČÁRKÁRNA","KB004":"ROZVODNA RS 1.1","KB005":"ROZVODNA RS 2.1","KB006":"KOTELNA","KB007":"VZT. BAZÉNOVÁ HALA","KB008":"KGJ. NAŠE","KB009":"VZT. STŘECHA 1","KB010":"VZT. STŘECHA 2","KB011":"VZT. ADROŠ-VRCHNÍ JEDNOTKY","KB012":"HLAVNÍ ROZVODNA","KB013":"BATERKÁRNA","KB014":"VZT. GASTRO","KB015":"ROZVODNA ADROŠ RM0.2","KB016":"SCHNEIDER","KB017":"VZT ADROŠ-SPODNÍ JEDNOTKY","KB018":"ROZVADĚČ KAVÁRNA","KB019":"STROJOVNA VLNY, ATRAKCE","KB020":"ROZVADĚČ RS3.1","KB021":"STROJOVNA ABYSS","KB022":"NOVÝ AREÁL KOTELNA","KB023":"NOVÝ AREÁL VZT","KB024":"NOVÝ A. FILTRY","KB025":"NOVÝ A. STROJ. ČERPADLA","KB026":"JÍMKA PITNÉ VODY","KB027":"REWAT PLASTOVÁ JÍMKA","KB028":"JÍMKA JEZERNÍ VODY","KB029":"ROZVODNA WELL. 2 NP","KB030":"KGJ E.ON","KB031":"VZT WELLNESS","KB032":"TEPELKO","KB033":"OZONGENERÁTOR-ÚPRAVNA","KB034":"ROZVADĚČ RS 2.2","KB035":"ROZVADĚČ- CHODBA GASTRO","KB036":"CHLOROVNA","KB037":"WELLNESS RS 0.3","KB038":"ZÁVLAHA STARÝ AREÁL","KB039":"VRT","KB040":"SHZ","KB044":"ŠACHTA-U BURGERU","KB045":"ŠACHTA- U PARSHALLU","KB046":"ŠACHTA-ROH ŘEKY","KB047":"ŠACHTA-VEDLE MOSTU","KB048":"ŠACHTA POD H5","KB050":"STROJOVNA A","KB051":"STROJOVNA B","KB052":"Tech. míst. Bečka","KB053":"STROJOVNA 2.60","KB054":"STŘECHA 1","KB055":"STŘECHA 2","KB056":"STŘECHA 3","KB057":"ROZVODNA ABYSS","KB058":"SNĚŽNÁ-TECHNICKÁ MÍSTNOST","KB059":"TECHNICKÁ PANORAMA","KB060":"PAROGENERÁTORY/ROZVADĚČ 2.NP","KB061":"TECHNICKÁ-CALDARIUM","KB062":"CHLOROVNA-NOVÝ AREÁL","KB063":"ROZVADĚČ RM 4/1","KB064":"HL. ROZVODNA V NOVÉM AREÁLU","KB065":"FILTR E.ON V TUNELU","KB066":"STROJOVNA U ČESLA","KB077":"ÚPRAVNA VODY-WELLNESS","KB078":"TEPELNÁ CLONA","KB079":"ROZVADĚČ TUTTI FRUTTI","KB080":"ROZVADĚČ RORE","SOS":"🆘 SOS ALARM","work_start":"🚩 START PRÁCE","work_end":"🏁 KONEC PRÁCE","azor_start":"🐕 AZOR START","azor_stop":"🐕 AZOR STOP","azor_alarm":"🚨 AZOR ALARM","issue_report":"🛠️ HLÁŠENÍ ODESLÁNO","meter_readings":"📟 ODEČTY ODESLÁNY"};
  
     // Schůdky a žebříky - QR kód na každém kusu musí obsahovat text ve sloupci "code"
     // (aplikace toleruje malá/velká písmena, mezery a zkrácený zápis, např. "sch1" = SCH01).
@@ -433,8 +468,11 @@
         document.getElementById('nav-op').classList.toggle('active', t==='operativa'); 
         document.getElementById('nav-sch').classList.toggle('active', t==='schudky'); 
         document.getElementById('nav-iss').classList.toggle('active', t==='zavady');
+        document.getElementById('nav-odecty').classList.toggle('active', t==='odecty');
         if(t!=='schudky') stopLadderScanner();
         if(t==='schudky') loadLadders();
+        if(t!=='odecty') odcZavriKameru();
+        if(t==='odecty') odcOtevriZalozku();
     }
  
     function showBossTab(t) {
@@ -605,6 +643,7 @@
             setInterval(() => { loadOnlineStatus(); loadLocationResults(); }, 10000);
         } else {
             document.getElementById('main-nav').classList.remove('hidden');
+            if (METERS[role]) document.getElementById('nav-odecty').classList.remove('hidden');
             showTab('operativa');
             initAudio();
             startLocationWatch();
@@ -731,6 +770,7 @@
                     if (idx > -1) { history[idx].status = 'ok'; saveHistory(); renderHistory(); }
                     if(p.type === 'issue_report') playOk();
                     if(p.type === 'ladder_scan') { loadLadders(); }
+                    if(p.type === 'meter_readings') { try { odcNactiMinule(); } catch (e) {} }
                 } else if (res.status === "UNAUTHORIZED") {
                     document.getElementById('status').innerText = "🔒 NEAUTORIZOVÁNO";
                     try { localStorage.removeItem('aqm_session'); } catch (e) {}
@@ -1471,6 +1511,255 @@
             stopAlarm();
             addToQueue('task_response', 'ACK', 'Úkol ztlumen na 2h');
         }
+    }
+ 
+    /* ===== ODEČTY MĚŘIDEL ===== */
+    // Měřidla podle role technika. Název a jednotka jsou z pracovních deníků. Id se ukládá do tabulky (nemění se).
+    const METERS = {
+        "Technolog hl. strojovna": { hint: "Velká strojovna – odečty ráno 4:00–6:00", list: [
+            { id: "S01", name: "Spotřeba elektřiny", unit: "MWh" },
+            { id: "S02", name: "Spotřeba plynu", unit: "m³" },
+            { id: "S03", name: "ČOV", unit: "m³" },
+            { id: "S04", name: "Výroba el. KGJ", unit: "MWh" },
+            { id: "S05", name: "Rewat Jezerní", unit: "m³" },
+            { id: "S06", name: "Rewat Termální", unit: "m³" },
+            { id: "S07", name: "Tepelné čerpadlo", unit: "m³" },
+            { id: "S08", name: "Gastro teplá", unit: "m³" },
+            { id: "S09", name: "Gastro studená", unit: "m³" },
+            { id: "S10", name: "Prací voda", unit: "m³" },
+            { id: "S11", name: "Vodoměr pitná-stará", unit: "m³" },
+            { id: "S12", name: "Vodoměr pitná-nová", unit: "m³" },
+            { id: "S13", name: "Vodoměr jezerní-nová", unit: "m³" },
+            { id: "S14", name: "Vodoměr jezerní-stará", unit: "m³" },
+            { id: "S15", name: "Vodoměr sprchy", unit: "m³" },
+            { id: "S16", name: "Vodoměr pitná řad 1", unit: "m³" },
+            { id: "S17", name: "Vodoměr pitná řad 2", unit: "m³" },
+            { id: "S18", name: "Vodoměr gastro", unit: "m³" },
+            { id: "S19", name: "Dopouštění do nového areálu", unit: "m³" }
+        ] },
+        "Technolog Wellness": { hint: "Wellness a Nový areál", list: [
+            { id: "W01", name: "Plynoměr Nový areál", unit: "m³" },
+            { id: "W02", name: "ČOV Nový areál", unit: "m³" },
+            { id: "W03", name: "Úpravna vody", unit: "m³" },
+            { id: "W04", name: "Úpravna vody za ATS", unit: "m³" },
+            { id: "W05", name: "Vodoměr Sněžná (3. NP)", unit: "m³" },
+            { id: "W06", name: "Vodoměr Chodba (2. NP)", unit: "m³" },
+            { id: "W07", name: "Vodoměr Sklad (2. + 3. patro)", unit: "m³" },
+            { id: "W08", name: "Vodoměr Ochlazovák", unit: "m³" }
+        ] }
+    };
+    // Upozornění: nová hodnota nesmí být menší než minulá. Je-li minulá hodnota aspoň ODC_PRAH_MIN, upozorní i na nárůst o víc než ODC_PRAH_NARUST.
+    const ODC_PRAH_MIN = 1000, ODC_PRAH_NARUST = 0.10;
+    let odcLast = {}, odcDraft = {}, odcWorker = null, odcStream = null, odcRunning = false, odcId = null, odcPoslednicet = "", odcShoda = 0;
+ 
+    function odcSeznam() { return (METERS[role] && METERS[role].list) || []; }
+    function odcCislo(txt) {
+        const s = String(txt === null || txt === undefined ? '' : txt).replace(/\s/g, '').replace(',', '.');
+        if (!/^\d+(\.\d+)?$/.test(s)) return null;
+        return Number(s);
+    }
+    function odcFormat(n) {
+        const t = String(n).split('.');
+        t[0] = t[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        return t.join(',');
+    }
+    function odcUpozorneni(id, hodnota) {
+        const l = odcLast[id];
+        if (!l || hodnota === null) return '';
+        const minule = Number(l.value);
+        if (isNaN(minule)) return '';
+        if (hodnota < minule) return '⚠️ Menší než minule (' + odcFormat(minule) + '). Zkontroluj číslo.';
+        if (minule >= ODC_PRAH_MIN && (hodnota - minule) > minule * ODC_PRAH_NARUST) return '⚠️ Vzrostlo o víc než ' + Math.round(ODC_PRAH_NARUST * 100) + ' % oproti minule (' + odcFormat(minule) + '). Zkontroluj číslo.';
+        return '';
+    }
+    function odcUlozKoncept() { try { localStorage.setItem('odc_draft_' + tech, JSON.stringify(odcDraft)); } catch (e) {} }
+ 
+    function odcRenderSeznam() {
+        const cfg = METERS[role];
+        const box = document.getElementById('odc-list');
+        if (!cfg || !box) return;
+        document.getElementById('odc-hint').innerText = cfg.hint;
+        let html = '';
+        cfg.list.forEach(m => {
+            html += '<div class="odc-item" id="odc-item-' + m.id + '">'
+                + '<div class="odc-name">' + escapeHtml(m.name) + ' <span class="odc-unit">' + escapeHtml(m.unit) + '</span></div>'
+                + '<div class="odc-last" id="odc-last-' + m.id + '"></div>'
+                + '<div style="display:flex; gap:6px; align-items:center;">'
+                + '<input type="text" inputmode="decimal" id="odc-in-' + m.id + '" style="flex:1; width:auto; margin:0;" placeholder="hodnota" oninput="odcVstup(\'' + m.id + '\')">'
+                + '<button class="btn" style="width:84px; margin:0; padding:14px 0; background:var(--navy);" onclick="odcOtevriKameru(\'' + m.id + '\')">📷</button>'
+                + '</div>'
+                + '<div class="odc-warn" id="odc-warn-' + m.id + '"></div>'
+                + '</div>';
+        });
+        box.innerHTML = html;
+        cfg.list.forEach(m => {
+            const el = document.getElementById('odc-in-' + m.id);
+            if (odcDraft[m.id] !== undefined) el.value = odcDraft[m.id];
+            odcObnovMinule(m.id);
+            odcVstup(m.id, true);
+        });
+    }
+    function odcObnovMinule(id) {
+        const el = document.getElementById('odc-last-' + id);
+        if (!el) return;
+        const l = odcLast[id];
+        el.innerText = l ? ('minule: ' + odcFormat(l.value) + ' (' + new Date(l.ts).toLocaleString('cs-CZ') + ')') : 'minule: zatím nic nezapsáno';
+    }
+    function odcVstup(id, nepisKoncept) {
+        const el = document.getElementById('odc-in-' + id);
+        const w = document.getElementById('odc-warn-' + id);
+        if (!el || !w) return;
+        const txt = el.value.trim();
+        if (!nepisKoncept) { if (txt) odcDraft[id] = txt; else delete odcDraft[id]; odcUlozKoncept(); }
+        if (!txt) { w.innerText = ''; el.style.borderColor = '#444'; return; }
+        const c = odcCislo(txt);
+        if (c === null) { w.innerText = '⚠️ Není číslo (použij jen číslice a čárku).'; el.style.borderColor = 'var(--danger)'; return; }
+        const u = odcUpozorneni(id, c);
+        w.innerText = u;
+        el.style.borderColor = u ? 'var(--warning)' : 'var(--success)';
+    }
+    async function odcNactiMinule() {
+        try { const c = localStorage.getItem('odc_last_' + tech); if (c) odcLast = JSON.parse(c) || {}; } catch (e) { odcLast = {}; }
+        odcSeznam().forEach(m => { odcObnovMinule(m.id); odcVstup(m.id, true); });
+        if (!navigator.onLine || !tech) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'get_meter_last', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK' && d.last) {
+                odcLast = d.last;
+                try { localStorage.setItem('odc_last_' + tech, JSON.stringify(odcLast)); } catch (e) {}
+                odcSeznam().forEach(m => { odcObnovMinule(m.id); odcVstup(m.id, true); });
+            }
+        } catch (e) { console.warn('odcNactiMinule:', e); }
+    }
+    function odcOtevriZalozku() {
+        try { odcDraft = JSON.parse(localStorage.getItem('odc_draft_' + tech) || '{}') || {}; } catch (e) { odcDraft = {}; }
+        odcRenderSeznam();
+        odcNactiMinule();
+    }
+ 
+    async function odcOdeslat() {
+        const seznam = odcSeznam();
+        const odeslat = [], chybi = [], upozorneni = [];
+        for (const m of seznam) {
+            const el = document.getElementById('odc-in-' + m.id);
+            const txt = el ? el.value.trim() : '';
+            if (!txt) { chybi.push(m.name); continue; }
+            const c = odcCislo(txt);
+            if (c === null) { alert('U měřidla „' + m.name + '" není zadané číslo: ' + txt); return; }
+            const u = odcUpozorneni(m.id, c);
+            if (u) upozorneni.push(m.name + ' – ' + u.replace('⚠️ ', ''));
+            const l = odcLast[m.id];
+            odeslat.push({ id: m.id, name: m.name, unit: m.unit, value: c, previous: l ? Number(l.value) : null, warning: !!u });
+        }
+        if (!odeslat.length) { alert('Nejsou zadané žádné hodnoty.'); return; }
+        let zprava = 'Odeslat ' + odeslat.length + ' odečtů?';
+        if (chybi.length) zprava += '\n\nNezadáno (' + chybi.length + '): ' + chybi.join(', ');
+        if (upozorneni.length) zprava += '\n\nUPOZORNĚNÍ:\n' + upozorneni.join('\n');
+        if (!confirm(zprava)) return;
+        const btn = document.getElementById('odc-send');
+        btn.disabled = true;
+        try {
+            await addToQueue('meter_readings', 'ODECTY', JSON.stringify(odeslat));
+            odeslat.forEach(o => { delete odcDraft[o.id]; });
+            odcUlozKoncept();
+            odcRenderSeznam();
+            playOk();
+            alert('Odečty jsou uložené a odešlou se e-mailem.' + (chybi.length ? '\nNezadané zůstávají prázdné, můžeš je doplnit a odeslat zvlášť.' : ''));
+        } finally { btn.disabled = false; }
+    }
+ 
+    // ----- kamera: čte čísla z živého obrazu, nic nefotí ani neukládá -----
+    function odcStav(txt) { document.getElementById('odc-cam-status').innerText = txt; }
+    async function odcNactiOcr() {
+        if (odcWorker) return odcWorker;
+        if (typeof Tesseract === 'undefined') {
+            await new Promise((res, rej) => {
+                const t = setTimeout(() => rej(new Error('časový limit')), 30000);
+                const s = document.createElement('script');
+                s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+                s.onload = () => { clearTimeout(t); res(); };
+                s.onerror = () => { clearTimeout(t); rej(new Error('nelze načíst')); };
+                document.head.appendChild(s);
+            });
+        }
+        const w = await Tesseract.createWorker('eng');
+        await w.setParameters({ tessedit_char_whitelist: '0123456789.,', tessedit_pageseg_mode: '7' });
+        odcWorker = w;
+        return w;
+    }
+    async function odcOtevriKameru(id) {
+        try { stopScanner(); } catch (e) {}
+        try { stopLadderScanner(); } catch (e) {}
+        odcId = id; odcPoslednicet = ''; odcShoda = 0;
+        const m = odcSeznam().find(x => x.id === id);
+        document.getElementById('odc-cam-title').innerText = m ? m.name : '';
+        document.getElementById('odc-found').style.display = 'none';
+        document.getElementById('odc-cam').style.display = 'flex';
+        odcStav('Spouštím kameru…');
+        try {
+            odcStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+            const v = document.getElementById('odc-video');
+            v.srcObject = odcStream;
+            await v.play();
+        } catch (e) { odcZavriKameru(); alert('Kameru se nepodařilo spustit. Zadej hodnotu ručně.'); return; }
+        odcStav('Načítám rozpoznávání čísel…');
+        try { await odcNactiOcr(); }
+        catch (e) { odcStav('Rozpoznávání čísel se nepodařilo načíst (potřebuje internet). Zavři kameru a zadej hodnotu ručně.'); return; }
+        odcRunning = true;
+        odcStav('Namiř displej do rámečku, aby byla čísla vidět ostře.');
+        odcSmycka();
+    }
+    function odcZavriKameru() {
+        odcRunning = false;
+        if (odcStream) { try { odcStream.getTracks().forEach(t => t.stop()); } catch (e) {} odcStream = null; }
+        const v = document.getElementById('odc-video'); if (v) { try { v.srcObject = null; } catch (e) {} }
+        const c = document.getElementById('odc-cam'); if (c) c.style.display = 'none';
+    }
+    function odcVytahniCislo(txt) {
+        const shody = String(txt || '').replace(/\n/g, ' ').match(/\d[\d\s.,]*\d|\d/g);
+        if (!shody) return '';
+        let nej = '', nejC = 0;
+        shody.forEach(s => { const c = s.replace(/\D/g, '').length; if (c > nejC) { nejC = c; nej = s; } });
+        if (nejC < 2) return '';
+        return nej.replace(/\s/g, '').replace(',', '.').replace(/[.]+$/, '');
+    }
+    async function odcSmycka() {
+        if (!odcRunning) return;
+        try {
+            const v = document.getElementById('odc-video');
+            if (v.videoWidth && odcWorker) {
+                const sw = v.videoWidth * 0.8, sh = v.videoHeight * 0.2;
+                const sx = (v.videoWidth - sw) / 2, sy = (v.videoHeight - sh) / 2;
+                const cv = document.getElementById('odc-canvas');
+                const sc = Math.min(1, 700 / sw);
+                cv.width = Math.round(sw * sc); cv.height = Math.round(sh * sc);
+                const ctx = cv.getContext('2d');
+                try { ctx.filter = 'grayscale(1) contrast(1.6)'; } catch (e) {}
+                ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+                const r = await odcWorker.recognize(cv);
+                if (!odcRunning) return;
+                const cislo = odcVytahniCislo(r && r.data ? r.data.text : '');
+                if (cislo) {
+                    document.getElementById('odc-live').innerText = cislo;
+                    if (cislo === odcPoslednicet) odcShoda++; else { odcPoslednicet = cislo; odcShoda = 1; }
+                    if (odcShoda >= 2) { odcRunning = false; document.getElementById('odc-found-val').innerText = cislo; document.getElementById('odc-found').style.display = 'block'; odcStav('Zkontroluj, jestli číslo odpovídá displeji.'); return; }
+                } else { document.getElementById('odc-live').innerText = '…'; odcShoda = 0; }
+            }
+        } catch (e) { console.warn('odcSmycka:', e); }
+        if (odcRunning) setTimeout(odcSmycka, 250);
+    }
+    function odcPouzij() {
+        const cislo = document.getElementById('odc-found-val').innerText;
+        const el = document.getElementById('odc-in-' + odcId);
+        if (el) { el.value = cislo; odcVstup(odcId); }
+        odcZavriKameru();
+    }
+    function odcZnovu() {
+        document.getElementById('odc-found').style.display = 'none';
+        odcPoslednicet = ''; odcShoda = 0; odcRunning = true;
+        odcStav('Namiř displej do rámečku, aby byla čísla vidět ostře.');
+        odcSmycka();
     }
  
     /* ===== OFFLINE VRSTVA (přidáno) ===== */
