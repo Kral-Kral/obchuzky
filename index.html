@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.23.4 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.24.0 (frontend)</div>
     <select id="role-select"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -88,10 +88,11 @@
 <div class="card hidden" id="boss-card">
     <h3 style="color:var(--success); margin-top:0;">⭐ PANEL VEDOUCÍHO</h3>
  
-    <div style="display:flex; gap:8px; margin-bottom:15px;">
-        <button class="btn" id="boss-tab-btn-board" style="background:var(--primary); margin-bottom:0;" onclick="showBossTab('board')">🚀 ÚKOLY</button>
-        <button class="btn" id="boss-tab-btn-loc" style="background:#333; margin-bottom:0;" onclick="showBossTab('loc')">📍 TECHNICI A POLOHA</button>
-        <button class="btn" id="boss-tab-btn-shifts" style="background:#333; margin-bottom:0;" onclick="showBossTab('shifts')">📅 SMĚNY</button>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:15px;">
+        <button class="btn" id="boss-tab-btn-board" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:var(--primary); margin-bottom:0;" onclick="showBossTab('board')">🚀 ÚKOLY</button>
+        <button class="btn" id="boss-tab-btn-loc" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('loc')">📍 POLOHA</button>
+        <button class="btn" id="boss-tab-btn-shifts" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('shifts')">📅 SMĚNY</button>
+        <button class="btn" id="boss-tab-btn-meters" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('meters')">📟 ODEČTY</button>
     </div>
  
     <div id="boss-tab-board">
@@ -99,6 +100,14 @@
         <div id="tech-checkboxes" class="tech-grid"></div>
         <textarea id="boss-task-text" style="min-height:180px;" placeholder="Zadej úkol..."></textarea>
         <button id="btn-boss-task" class="btn" style="background:var(--success);" onclick="submitBossTask()">🚀 ODESLAT ÚKOL</button>
+    </div>
+ 
+    <div id="boss-tab-meters" class="hidden">
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">📟 SPOTŘEBY Z ODEČTŮ</h4>
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Spotřeba za den = rozdíl dvou po sobě jdoucích odečtů. Upozornění: spotřeba o víc než 50 % jiná než obvyklá (medián z až 7 předchozích dnů, aspoň 3 dny dat), hodnota klesla nebo je poslední odečet starší než 36 hodin.</div>
+        <button class="btn" style="background:#1a4a4a;" onclick="loadMeterOverview()">🔄 AKTUALIZOVAT</button>
+        <div id="meters-list" style="text-align:left;"></div>
+        <div id="meters-detail" style="display:none; text-align:left; background:#111; padding:10px; border-radius:4px; margin-top:10px; font-size:13px; white-space:pre-wrap; word-break:break-word; line-height:1.45;"></div>
     </div>
  
     <div id="boss-tab-shifts" class="hidden">
@@ -128,6 +137,7 @@
 </div>
  
 <div id="tab-operativa" class="hidden" style="padding-bottom:70px;">
+    <button id="odc-banner" class="btn hidden" style="background:#8a6d00; border:2px solid var(--warning);" onclick="showTab('odecty')">📟 Dnešní odečty ještě nejsou zapsané – klepni zde</button>
     <button id="btn-refresh" class="btn" style="background:#1a4a4a;" onclick="manualRefresh()">🔄 AKTUALIZOVAT</button>
     <button id="task-bubble" class="hidden" onclick="showPendingTask()" style="position:fixed; bottom:80px; right:16px; width:62px; height:62px; border-radius:50%; background:var(--warning); color:#000; border:3px solid #fff; font-size:26px; z-index:1001; box-shadow:0 2px 10px rgba(0,0,0,0.6); cursor:pointer;">📋</button>
     <div id="task-box" class="card" style="display:none; border:5px solid var(--warning);">
@@ -272,7 +282,7 @@
  
 <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwPZx2ZaIrSErhfPgsz6OYrNxbsTz7KgbsYEbN8Myx8Q7JSJklHyeUiFtsmvimG4qQe/exec"; 
-    const PINS = {"Král":"2013","Vaibar":"2013","Janča":"2013","Bělíček":"2013","Nový technolog":"5481","Dalibor Čech":"2368","René Russwurm st.":"1798","René Russwurm ml.":"2849","Roman Zámečník":"6984","Marek Slovák":"1179","Martin Kuneš":"2538","David Mirvald":"1099","Petr Illa":"7923","Mirek Švarný":"1739","Lukáš Sem":"4197","Laďa Poledna":"5592","Vojtěch Žihla":"4528","Vojtěch Fuks":"3798"};
+    // PINy v aplikaci nejsou: přihlášení ověřuje server (viz overitPin).
     const MAPA_NAZVU = {"KB001":"ROZVADĚČ WELLNESS RM.010","KB002":"ROZVADĚČ WEL. OCHLAZOVÁK","KB003":"ROZVADĚČ U KOČÁRKÁRNA","KB004":"ROZVODNA RS 1.1","KB005":"ROZVODNA RS 2.1","KB006":"KOTELNA","KB007":"VZT. BAZÉNOVÁ HALA","KB008":"KGJ. NAŠE","KB009":"VZT. STŘECHA 1","KB010":"VZT. STŘECHA 2","KB011":"VZT. ADROŠ-VRCHNÍ JEDNOTKY","KB012":"HLAVNÍ ROZVODNA","KB013":"BATERKÁRNA","KB014":"VZT. GASTRO","KB015":"ROZVODNA ADROŠ RM0.2","KB016":"SCHNEIDER","KB017":"VZT ADROŠ-SPODNÍ JEDNOTKY","KB018":"ROZVADĚČ KAVÁRNA","KB019":"STROJOVNA VLNY, ATRAKCE","KB020":"ROZVADĚČ RS3.1","KB021":"STROJOVNA ABYSS","KB022":"NOVÝ AREÁL KOTELNA","KB023":"NOVÝ AREÁL VZT","KB024":"NOVÝ A. FILTRY","KB025":"NOVÝ A. STROJ. ČERPADLA","KB026":"JÍMKA PITNÉ VODY","KB027":"REWAT PLASTOVÁ JÍMKA","KB028":"JÍMKA JEZERNÍ VODY","KB029":"ROZVODNA WELL. 2 NP","KB030":"KGJ E.ON","KB031":"VZT WELLNESS","KB032":"TEPELKO","KB033":"OZONGENERÁTOR-ÚPRAVNA","KB034":"ROZVADĚČ RS 2.2","KB035":"ROZVADĚČ- CHODBA GASTRO","KB036":"CHLOROVNA","KB037":"WELLNESS RS 0.3","KB038":"ZÁVLAHA STARÝ AREÁL","KB039":"VRT","KB040":"SHZ","KB044":"ŠACHTA-U BURGERU","KB045":"ŠACHTA- U PARSHALLU","KB046":"ŠACHTA-ROH ŘEKY","KB047":"ŠACHTA-VEDLE MOSTU","KB048":"ŠACHTA POD H5","KB050":"STROJOVNA A","KB051":"STROJOVNA B","KB052":"Tech. míst. Bečka","KB053":"STROJOVNA 2.60","KB054":"STŘECHA 1","KB055":"STŘECHA 2","KB056":"STŘECHA 3","KB057":"ROZVODNA ABYSS","KB058":"SNĚŽNÁ-TECHNICKÁ MÍSTNOST","KB059":"TECHNICKÁ PANORAMA","KB060":"PAROGENERÁTORY/ROZVADĚČ 2.NP","KB061":"TECHNICKÁ-CALDARIUM","KB062":"CHLOROVNA-NOVÝ AREÁL","KB063":"ROZVADĚČ RM 4/1","KB064":"HL. ROZVODNA V NOVÉM AREÁLU","KB065":"FILTR E.ON V TUNELU","KB066":"STROJOVNA U ČESLA","KB077":"ÚPRAVNA VODY-WELLNESS","KB078":"TEPELNÁ CLONA","KB079":"ROZVADĚČ TUTTI FRUTTI","KB080":"ROZVADĚČ RORE","SOS":"🆘 SOS ALARM","work_start":"🚩 START PRÁCE","work_end":"🏁 KONEC PRÁCE","azor_start":"🐕 AZOR START","azor_stop":"🐕 AZOR STOP","azor_alarm":"🚨 AZOR ALARM","issue_report":"🛠️ HLÁŠENÍ ODESLÁNO","meter_readings":"📟 ODEČTY ODESLÁNY"};
  
     // Schůdky a žebříky - QR kód na každém kusu musí obsahovat text ve sloupci "code"
@@ -494,6 +504,9 @@
         document.getElementById('boss-tab-board').classList.toggle('hidden', t !== 'board');
         document.getElementById('boss-tab-loc').classList.toggle('hidden', t !== 'loc');
         document.getElementById('boss-tab-shifts').classList.toggle('hidden', t !== 'shifts');
+        document.getElementById('boss-tab-meters').classList.toggle('hidden', t !== 'meters');
+        document.getElementById('boss-tab-btn-meters').style.background = (t === 'meters') ? 'var(--primary)' : '#333';
+        if (t === 'meters') loadMeterOverview();
         document.getElementById('boss-tab-btn-board').style.background = (t === 'board') ? 'var(--primary)' : '#333';
         document.getElementById('boss-tab-btn-loc').style.background = (t === 'loc') ? 'var(--primary)' : '#333';
         document.getElementById('boss-tab-btn-shifts').style.background = (t === 'shifts') ? 'var(--primary)' : '#333';
@@ -577,7 +590,34 @@
         }
     }
  
-    function checkAuth() {
+    let prihlasovani = false;
+    async function sha256Hex(txt) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    // Ověří PIN na serveru. Bez spojení se porovná s otiskem PINu, který si telefon uložil při posledním úspěšném přihlášení
+    // (v telefonu tak není PIN v čitelné podobě mimo uložené přihlášení). Vrací { stav: 'OK' | 'BAD' | 'NEZNAMY', boss, technici }.
+    async function overitPin(t, p) {
+        let hash = null;
+        try { hash = await sha256Hex('aqm:' + t + ':' + p); } catch (e) {}
+        if (navigator.onLine) {
+            try {
+                const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'login', technician: t, pin: p }) }, 15000);
+                const d = await r.json();
+                if (d.status === 'OK') {
+                    if (hash) { try { localStorage.setItem('pinhash_' + t, hash); } catch (e) {} }
+                    return { stav: 'OK', boss: !!d.boss, technici: d.technici || [] };
+                }
+                if (d.status === 'UNAUTHORIZED') return { stav: 'BAD' };
+            } catch (e) { /* bez spojení se serverem: zkusí se místní ověření */ }
+        }
+        let ulozeny = null;
+        try { ulozeny = localStorage.getItem('pinhash_' + t); } catch (e) {}
+        if (ulozeny && hash && ulozeny === hash) return { stav: 'OK', boss: null, technici: null };
+        return { stav: ulozeny ? 'BAD' : 'NEZNAMY' };
+    }
+ 
+    async function checkAuth() {
         let t = document.getElementById('tech-select').value;
         let pInput = document.getElementById('tech-pin');
         let p = pInput.value;
@@ -596,44 +636,60 @@
             return;
         }
  
-        if (PINS[t] !== p) {
-            const attemptsKey = 'attempts_' + t;
-            let attempts = parseInt(localStorage.getItem(attemptsKey) || '0') + 1;
-            localStorage.setItem(attemptsKey, String(attempts));
-            pInput.classList.add('auth-error');
-            playErr();
-            if (attempts >= 5) {
-                const until = Date.now() + 60000;
-                localStorage.setItem(lockKey, String(until));
-                localStorage.setItem(attemptsKey, '0');
-                checkLockStatus();
-            }
-            setTimeout(() => {
+        if (prihlasovani) return;
+        prihlasovani = true;
+        try {
+            pInput.disabled = true;
+            const v = await overitPin(t, p);
+            pInput.disabled = false;
+ 
+            if (v.stav === 'NEZNAMY') {
+                alert("Bez připojení k internetu se na tomto telefonu poprvé nelze přihlásit. Připoj se k internetu a zkus to znovu.");
                 pInput.value = "";
-                pInput.classList.remove('auth-error');
-            }, 1000);
-            return;
-        }
+                return;
+            }
  
-        localStorage.removeItem('attempts_' + t);
+            if (v.stav !== 'OK') {
+                const attemptsKey = 'attempts_' + t;
+                let attempts = parseInt(localStorage.getItem(attemptsKey) || '0') + 1;
+                localStorage.setItem(attemptsKey, String(attempts));
+                pInput.classList.add('auth-error');
+                playErr();
+                if (attempts >= 5) {
+                    const until = Date.now() + 60000;
+                    localStorage.setItem(lockKey, String(until));
+                    localStorage.setItem(attemptsKey, '0');
+                    checkLockStatus();
+                }
+                setTimeout(() => {
+                    pInput.value = "";
+                    pInput.classList.remove('auth-error');
+                }, 1000);
+                return;
+            }
  
-        const povoleniVedouci = ["Král", "Vaibar", "Janča", "Bělíček"];
-        if (r === "VEDOUCÍ" && !povoleniVedouci.includes(t)) {
-            alert("PŘÍSTUP ODEPŘEN: Nejste v seznamu vedoucích!");
+            localStorage.removeItem('attempts_' + t);
+ 
+            const povoleniVedouci = ["Král", "Vaibar", "Janča", "Bělíček"];
+            const jeVedouci = (v.boss !== null && v.boss !== undefined) ? v.boss : povoleniVedouci.includes(t);
+            if (r === "VEDOUCÍ" && !jeVedouci) {
+                alert("PŘÍSTUP ODEPŘEN: Nejste v seznamu vedoucích!");
+                pInput.value = "";
+                return;
+            }
+            if (v.technici && v.technici.length) { try { localStorage.setItem('aqm_techlist', JSON.stringify(v.technici)); } catch (e) {} }
+ 
+            tech = t;
+            role = r;
+            authPin = p;
             pInput.value = "";
-            return;
-        }
  
-        tech = t;
-        role = r;
-        authPin = p;
-        pInput.value = "";
+            // Přihlášení se uloží do telefonu: když telefon stránku uvolní z paměti (např. po focení),
+            // technik se po znovunačtení přihlásí automaticky. Končí jen tlačítkem ODHLÁSIT.
+            try { localStorage.setItem('aqm_session', JSON.stringify({ tech: t, role: r, pin: p, ts: Date.now() })); } catch (e) {}
  
-        // Přihlášení se uloží do telefonu: když telefon stránku uvolní z paměti (např. po focení),
-        // technik se po znovunačtení přihlásí automaticky. Končí jen tlačítkem ODHLÁSIT.
-        try { localStorage.setItem('aqm_session', JSON.stringify({ tech: t, role: r, pin: p, ts: Date.now() })); } catch (e) {}
- 
-        completeLogin();
+            completeLogin();
+        } finally { prihlasovani = false; pInput.disabled = (Date.now() < parseInt(localStorage.getItem(lockKey) || '0')); }
     }
  
     // Společná část přihlášení: volá se po zadání PINu i při automatickém obnovení přihlášení.
@@ -645,12 +701,21 @@
             const locGrid = document.getElementById('location-tech-checkboxes');
             grid.innerHTML = "";
             locGrid.innerHTML = "";
-            Object.keys(PINS).forEach(name => {
-                if (!["Král","Vaibar","Janča","Bělíček"].includes(name)) {
+            const naplnSeznam = (seznam) => {
+                grid.innerHTML = ""; locGrid.innerHTML = "";
+                seznam.forEach(name => {
                     grid.innerHTML += `<label class="tech-item"><input type="checkbox" name="target-tech" value="${escapeHtml(name)}"> ${escapeHtml(name)}</label>`;
                     locGrid.innerHTML += `<label class="tech-item"><input type="checkbox" name="loc-target-tech" value="${escapeHtml(name)}"> ${escapeHtml(name)}</label>`;
-                }
-            });
+                });
+            };
+            let ulozenySeznam = [];
+            try { ulozenySeznam = JSON.parse(localStorage.getItem('aqm_techlist') || '[]') || []; } catch (e) { ulozenySeznam = []; }
+            naplnSeznam(ulozenySeznam);
+            // Seznam techniků se při přihlášení vedoucího znovu vezme ze serveru.
+            fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'login', technician: tech, pin: authPin }) }, 15000)
+                .then(r => r.json())
+                .then(d => { if (d.status === 'OK' && d.technici && d.technici.length) { try { localStorage.setItem('aqm_techlist', JSON.stringify(d.technici)); } catch (e) {} naplnSeznam(d.technici); } })
+                .catch(() => {});
             document.getElementById('boss-card').classList.remove('hidden');
             showBossTab('board');
             loadOnlineStatus();
@@ -658,7 +723,11 @@
             setInterval(() => { loadOnlineStatus(); loadLocationResults(); }, 10000);
         } else {
             document.getElementById('main-nav').classList.remove('hidden');
-            if (METERS[role]) document.getElementById('nav-odecty').classList.remove('hidden');
+            if (METERS[role]) {
+                document.getElementById('nav-odecty').classList.remove('hidden');
+                odcNactiMinule();
+                setInterval(() => { odcNactiMinule(); }, 10 * 60 * 1000);
+            }
             showTab('operativa');
             initAudio();
             startLocationWatch();
@@ -1639,6 +1708,7 @@
     async function odcNactiMinule() {
         try { const c = localStorage.getItem('odc_last_' + tech); if (c) odcLast = JSON.parse(c) || {}; } catch (e) { odcLast = {}; }
         odcSeznam().forEach(m => { odcObnovMinule(m.id); odcVstup(m.id, true); });
+        odcAktualizujPripomenuti();
         if (!navigator.onLine || !tech) return;
         try {
             const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'get_meter_last', technician: tech, pin: authPin }) }, 20000);
@@ -1647,6 +1717,7 @@
                 odcLast = d.last;
                 try { localStorage.setItem('odc_last_' + tech, JSON.stringify(odcLast)); } catch (e) {}
                 odcSeznam().forEach(m => { odcObnovMinule(m.id); odcVstup(m.id, true); });
+                odcAktualizujPripomenuti();
             }
         } catch (e) { console.warn('odcNactiMinule:', e); }
     }
@@ -1904,6 +1975,68 @@
         odcSmycka();
     }
  
+ 
+    // ===== PŘEHLED SPOTŘEB (vedoucí) =====
+    let metersData = [];
+    function fmtCisloSp(n) {
+        if (n === null || n === undefined) return '–';
+        const t = String(Math.round(n * 1000) / 1000).split('.');
+        t[0] = t[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        return t.join(',');
+    }
+    async function loadMeterOverview() {
+        const list = document.getElementById('meters-list');
+        document.getElementById('meters-detail').style.display = 'none';
+        list.innerHTML = '<div style="color:#888;">Načítám…</div>';
+        try {
+            const resp = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'get_meter_overview', technician: tech, pin: authPin }) });
+            const d = await resp.json();
+            if (d.status !== 'OK') { list.innerHTML = '<div style="color:var(--danger);">Chyba: ' + escapeHtml(d.status || 'neznámá') + (d.status === 'UNAUTHORIZED' ? ' (nahraj novou verzi skriptu)' : '') + '</div>'; return; }
+            metersData = d.meters || [];
+            if (!metersData.length) { list.innerHTML = '<div style="color:#888;">Zatím nejsou žádné odečty.</div>'; return; }
+            const vaha = m => (m.flag ? 2 : 0) + (m.stale ? 1 : 0);
+            const razeno = metersData.map((m, i) => ({ m, i })).sort((a, b) => vaha(b.m) - vaha(a.m));
+            let html = '';
+            razeno.forEach(o => {
+                const m = o.m;
+                const posl = m.last ? (fmtCisloSp(m.last.value) + ' ' + escapeHtml(m.unit) + ' (' + new Date(m.last.ts).toLocaleString('cs-CZ') + ')') : '–';
+                const den = (m.rate === null) ? 'spotřeba za den: zatím nelze určit' : ('za den: ' + fmtCisloSp(m.rate) + ' ' + escapeHtml(m.unit) + (m.baseline !== null ? ' (obvykle ' + fmtCisloSp(m.baseline) + ')' : ''));
+                html += '<button class="btn" style="background:#222; text-align:left; display:block; margin:0 0 6px; padding:10px; border:1px solid ' + (m.flag ? 'var(--warning)' : (m.stale ? '#888' : '#333')) + ';" onclick="showMeterDetail(' + o.i + ')">'
+                      + '<b>' + escapeHtml(m.name) + '</b> <span style="color:#888; font-size:11px;">' + escapeHtml(m.role) + '</span><br>'
+                      + '<span style="font-size:13px;">' + posl + '<br>' + den + '</span>'
+                      + (m.flag ? '<br><span style="color:var(--warning); font-size:13px;">' + escapeHtml(m.flag) + '</span>' : '')
+                      + (m.stale ? '<br><span style="color:#aaa; font-size:12px;">⏰ poslední odečet je starší než 36 hodin</span>' : '')
+                      + '</button>';
+            });
+            list.innerHTML = html;
+        } catch (e) { list.innerHTML = '<div style="color:var(--danger);">Chyba spojení.</div>'; }
+    }
+    function showMeterDetail(i) {
+        const m = metersData[i];
+        const det = document.getElementById('meters-detail');
+        if (!m) return;
+        let t = m.name + ' (' + m.unit + ')\n\n';
+        (m.history || []).slice().reverse().forEach(h => {
+            t += new Date(h.ts).toLocaleDateString('cs-CZ') + '  ' + fmtCisloSp(h.value) + (h.rate === null ? '' : '   (za den ' + fmtCisloSp(h.rate) + ')') + '\n';
+        });
+        det.textContent = t;
+        det.style.display = 'block';
+        det.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+ 
+    // Připomenutí odečtů v záložce OPERATIVA: po zadané hodině, pokud dnes nikdo z role žádný odečet nezapsal.
+    // Hodina po které se připomíná; null = nepřipomínat (Wellness zatím nemá stanovenou hodinu).
+    const ODC_PRIPOMENUTI = { "Technolog hl. strojovna": 6, "Technolog Wellness": null };
+    function odcAktualizujPripomenuti() {
+        const b = document.getElementById('odc-banner');
+        if (!b) return;
+        const cfg = METERS[role], hodina = ODC_PRIPOMENUTI[role];
+        if (!cfg || hodina === null || hodina === undefined || new Date().getHours() < hodina) { b.classList.add('hidden'); return; }
+        const dnes = new Date().toDateString();
+        const hotovo = cfg.list.some(m => odcLast[m.id] && new Date(odcLast[m.id].ts).toDateString() === dnes);
+        b.classList.toggle('hidden', hotovo);
+    }
+ 
     /* ===== OFFLINE VRSTVA (přidáno) ===== */
     (function () {
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW:', e));
@@ -1999,7 +2132,6 @@
             if (!raw) return;
             const s = JSON.parse(raw);
             if (!s || !s.tech || !s.role || !s.pin) { localStorage.removeItem('aqm_session'); return; }
-            if (PINS[s.tech] !== s.pin) { localStorage.removeItem('aqm_session'); return; }
             if (SESSION_PLATNOST_HODIN > 0 && (Date.now() - (s.ts || 0)) > SESSION_PLATNOST_HODIN * 3600 * 1000) { localStorage.removeItem('aqm_session'); return; }
             tech = s.tech; role = s.role; authPin = s.pin;
             completeLogin();
