@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.25.1 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.27.0 (frontend)</div>
     <select id="role-select"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -138,6 +138,7 @@
  
 <div id="tab-operativa" class="hidden" style="padding-bottom:70px;">
     <button id="odc-banner" class="btn hidden" style="background:#8a6d00; border:2px solid var(--warning);" onclick="showTab('odecty')">📟 Dnešní odečty ještě nejsou zapsané – klepni zde</button>
+    <button id="btn-roster" class="btn hidden" style="background:#3a3a6a;" onclick="rosterOtevri()">👥 KDO JE DNES NA SMĚNĚ</button>
     <button id="btn-refresh" class="btn" style="background:#1a4a4a;" onclick="manualRefresh()">🔄 AKTUALIZOVAT</button>
     <button id="task-bubble" class="hidden" onclick="showPendingTask()" style="position:fixed; bottom:80px; right:16px; width:62px; height:62px; border-radius:50%; background:var(--warning); color:#000; border:3px solid #fff; font-size:26px; z-index:1001; box-shadow:0 2px 10px rgba(0,0,0,0.6); cursor:pointer;">📋</button>
     <div id="task-box" class="card" style="display:none; border:5px solid var(--warning);">
@@ -245,6 +246,17 @@
         <div id="odc-list"></div>
         <button id="odc-send" class="btn" style="background:var(--success); margin-top:10px;" onclick="odcOdeslat()">📧 ODESLAT ODEČTY</button>
     </div>
+</div>
+ 
+<div id="roster-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.96); z-index:3600; flex-direction:column; padding:20px; box-sizing:border-box; overflow-y:auto;">
+    <div style="color:#fff; font-weight:bold; font-size:20px; margin-bottom:6px;">Kdo je dnes na směně?</div>
+    <div style="color:#888; font-size:12px; margin-bottom:12px;">Každý člověk na směně vybere své jméno a potvrdí se svým PINem.</div>
+    <div style="color:#ccc; font-size:14px; margin-bottom:4px;">Počet lidí na směně</div>
+    <select id="roster-pocet" onchange="rosterPrekresli()" style="font-size:18px; padding:10px; margin-bottom:12px;"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+    <div id="roster-rows"></div>
+    <div id="roster-chyba" style="color:#ff5252; font-size:14px; min-height:20px; margin:8px 0;"></div>
+    <button class="btn" id="roster-ok" onclick="rosterPotvrd()">POTVRDIT SMĚNU</button>
+    <button class="btn" style="background:#444; margin-top:12px;" onclick="rosterPreskoc()">PŘESKOČIT (zeptá se za 30 minut)</button>
 </div>
  
 <div id="vyk-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.94); z-index:3500; flex-direction:column; justify-content:center; padding:20px; box-sizing:border-box;">
@@ -756,6 +768,10 @@
             zkontrolujAutoMazaniFronty();
             setInterval(() => { zkontrolujAutoMazaniFronty(); processQueue(); }, 10000);
             obnovitKoncept();
+            if (role === 'Údržba') {
+                document.getElementById('btn-roster').classList.remove('hidden');
+                setTimeout(() => { rosterZajisti(); }, 1500);
+            }
         }
     }
  
@@ -888,6 +904,112 @@
         } finally { vykBusy = false; tlacitko.disabled = false; }
     }
  
+    // ---------- ÚDRŽBA: kdo je dnes na směně (ráno, každý potvrdí svým PINem) ----------
+    // Seznam se uloží na server (list SMĚNA_ÚDRŽBA). Podle něj se společná pokuta Údržby dělí mezi všechny potvrzené lidi.
+    let rosterBusy = false, rosterResolve = null;
+    function rosterKlicDne() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+    // Zeptá se na seznam lidí na směně, jen když dnes ještě není potvrzený (v denní směně). Vrací slib, který se splní po zavření okna.
+    async function rosterZajisti() {
+        if (role !== 'Údržba' || rosterBusy) return;
+        const h = new Date().getHours();
+        if (h < 7 || h >= 19) return;
+        try { if (localStorage.getItem('aqm_roster_ok') === rosterKlicDne()) return; } catch (e) {}
+        try { if (Date.now() < parseInt(localStorage.getItem('aqm_roster_skip') || '0')) return; } catch (e) {}
+        if (!navigator.onLine) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'get_roster', technician: tech, pin: authPin }) }, 15000);
+            const d = await r.json();
+            if (d.status === 'OK' && d.seznam && d.seznam.length) { try { localStorage.setItem('aqm_roster_ok', rosterKlicDne()); } catch (e) {} return; }
+            if (d.status !== 'OK') return;
+        } catch (e) { return; }
+        return rosterOtevri();
+    }
+    function rosterOtevri() {
+        if (role !== 'Údržba') return Promise.resolve();
+        return new Promise(resolve => {
+            rosterResolve = resolve;
+            document.getElementById('roster-chyba').innerText = '';
+            rosterPrekresli(true);
+            document.getElementById('roster-modal').style.display = 'flex';
+        });
+    }
+    function rosterPrekresli(prvni) {
+        const pocet = parseInt(document.getElementById('roster-pocet').value) || 3;
+        const box = document.getElementById('roster-rows');
+        const stare = [];
+        if (!prvni) { box.querySelectorAll('.roster-radek').forEach(r => stare.push({ j: r.querySelector('select').value, p: r.querySelector('input').value })); }
+        const moznosti = document.getElementById('tech-select').innerHTML;
+        let html = '';
+        for (let i = 0; i < pocet; i++) {
+            html += '<div class="roster-radek" style="margin-bottom:12px;"><select style="font-size:16px; padding:10px; margin-bottom:6px;">' + moznosti + '</select>' +
+                '<input type="password" inputmode="numeric" maxlength="4" placeholder="PIN" autocomplete="off" style="text-align:center; font-size:24px !important; letter-spacing:6px;"></div>';
+        }
+        box.innerHTML = html;
+        box.querySelectorAll('.roster-radek').forEach((r, i) => { if (stare[i]) { r.querySelector('select').value = stare[i].j; r.querySelector('input').value = stare[i].p; } });
+    }
+    function rosterZavri() {
+        document.getElementById('roster-modal').style.display = 'none';
+        const r = rosterResolve; rosterResolve = null;
+        if (r) r();
+    }
+    function rosterPreskoc() {
+        try { localStorage.setItem('aqm_roster_skip', String(Date.now() + 30 * 60000)); } catch (e) {}
+        rosterZavri();
+    }
+    async function rosterPotvrd() {
+        if (rosterBusy) return;
+        const chyba = document.getElementById('roster-chyba');
+        chyba.style.color = '#ff5252';
+        const radky = Array.from(document.querySelectorAll('#roster-rows .roster-radek'));
+        const seznam = [], videno = {};
+        for (const r of radky) {
+            const jmeno = r.querySelector('select').value, pin = r.querySelector('input').value;
+            if (!jmeno) { chyba.innerText = 'U každého řádku vyber jméno.'; return; }
+            if (videno[jmeno]) { chyba.innerText = 'Jméno ' + jmeno + ' je vybrané dvakrát.'; return; }
+            if (pin.length !== 4) { chyba.innerText = 'U jména ' + jmeno + ' zadej čtyřmístný PIN.'; return; }
+            videno[jmeno] = true;
+            seznam.push({ jmeno: jmeno, pin: pin });
+        }
+        if (!navigator.onLine) { chyba.innerText = 'Bez internetu se směna nedá potvrdit. Připoj se a zkus to znovu.'; return; }
+        rosterBusy = true;
+        const tl = document.getElementById('roster-ok');
+        tl.disabled = true; chyba.style.color = '#aaa'; chyba.innerText = 'Ověřuji PINy…';
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'set_roster', technician: tech, pin: authPin, seznam: seznam }) }, 20000);
+            const d = await r.json();
+            chyba.style.color = '#ff5252';
+            if (d.status === 'OK') {
+                try { localStorage.setItem('aqm_roster_ok', rosterKlicDne()); localStorage.removeItem('aqm_roster_skip'); } catch (e) {}
+                alert('Směna potvrzena: ' + (d.seznam || []).join(', '));
+                rosterZavri();
+                return;
+            }
+            if (d.status === 'BAD_PIN') {
+                chyba.innerText = 'Špatný PIN nebo neplatné jméno: ' + (d.spatne || []).join(', ');
+                radky.forEach(rr => { if ((d.spatne || []).indexOf(rr.querySelector('select').value) !== -1) rr.querySelector('input').value = ''; });
+                playErr();
+                return;
+            }
+            chyba.innerText = d.message || 'Server směnu nepřijal. Zkus to znovu.';
+        } catch (e) {
+            chyba.style.color = '#ff5252';
+            chyba.innerText = 'Nepodařilo se spojit se serverem. Zkus to znovu.';
+        } finally { rosterBusy = false; tl.disabled = false; }
+    }
+    // Před otevřením kamery (QR sken bodu i žebříku): v roli Údržba se zeptá, kdo obchůzku provádí. Jiný člověk = telefon se na něj přepne.
+    function prepniTelefon(kdo) {
+        try { localStorage.setItem('aqm_session', JSON.stringify({ tech: kdo.tech, role: role, pin: kdo.pin, ts: Date.now() })); } catch (e) {}
+        location.reload();
+    }
+    async function vykPredSkenem() {
+        if (role !== 'Údržba') return true;
+        await rosterZajisti();
+        const kdo = await zjistiVykonavatele();
+        if (!kdo) return false;
+        if (kdo.tech !== tech) { prepniTelefon(kdo); return false; }
+        return true;
+    }
+ 
     async function addToQueue(type, code, msg = "", endTime = null, locationOverride = null, kdo = null) {
         const ts = new Date().getTime();
         const loc = locationOverride || await getFreshLocation();
@@ -897,6 +1019,25 @@
             gpsAccuracy: loc.accuracy, gpsAgeSeconds: loc.ageSeconds, locationSource: loc.source,
             timestamp: ts, battery: batt, endTime
         };
+        // Obchůzku provádí jiný člověk než ten, kdo je v telefonu přihlášen: telefon se přepne na něj (celá aplikace pak
+        // pracuje pod jeho jménem a PINem), sken čeká v jeho frontě a po znovunačtení se odešle.
+        if (kdo && kdo.tech !== tech) {
+            try {
+                let q2 = []; try { q2 = JSON.parse(localStorage.getItem('q_' + kdo.tech) || '[]'); } catch (e) { q2 = []; }
+                q2.push(item);
+                localStorage.setItem('q_' + kdo.tech, JSON.stringify(q2));
+                let h2 = []; try { h2 = JSON.parse(localStorage.getItem('h_' + kdo.tech) || '[]'); } catch (e) { h2 = []; }
+                h2.push({ ts, code: type === 'scan' ? code : type, status: 'wait', name: loc.name || MAPA_NAZVU[code] || code, gpsAccuracy: loc.accuracy, gpsAgeSeconds: loc.ageSeconds });
+                if (h2.length > MAX_HISTORY) h2 = h2.slice(-MAX_HISTORY);
+                localStorage.setItem('h_' + kdo.tech, JSON.stringify(h2));
+                localStorage.setItem('aqm_session', JSON.stringify({ tech: kdo.tech, role: role, pin: kdo.pin, ts: Date.now() }));
+            } catch (e) {
+                alert('Paměť telefonu je plná, sken se nepodařilo uložit. Uvolni místo v telefonu a naskenuj znovu.');
+                return;
+            }
+            location.reload();
+            return;
+        }
         queue.push(item); saveQueue(); updateQueueUI();
         if(type === 'task_response' && code !== 'ACK') { handledTaskText = currentTaskText; try { localStorage.setItem('handled_'+tech, handledTaskText); } catch (e) {} }
         if(type !== 'check') { 
@@ -1338,6 +1479,7 @@
  
     async function startLadderScanner() {
         stopScanner();
+        if (!(await vykPredSkenem())) return;
         if (typeof window.zxEnsure === 'function') {
             if (!(await window.zxEnsure())) { alert('Knihovna skeneru není uložena v telefonu. Otevři aplikaci jednou s připojením (počkej pár sekund) a zkus to znovu.'); return; }
         }
@@ -2221,6 +2363,7 @@
         const _ss = startScanner;
         startScanner = async function () {
             if (!(await zxEnsure())) { alert('Knihovna skeneru není uložena v telefonu. Otevři aplikaci jednou s připojením (počkej pár sekund) a zkus to znovu.'); return; }
+            if (!(await vykPredSkenem())) return;
             _ss();
         };
     })();
