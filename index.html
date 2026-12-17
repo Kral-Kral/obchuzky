@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.24.0 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.24.1 (frontend)</div>
     <select id="role-select"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -1601,7 +1601,7 @@
     /* ===== ODEČTY MĚŘIDEL ===== */
     // Měřidla podle role technika. Název a jednotka jsou z pracovních deníků. Id se ukládá do tabulky (nemění se).
     const METERS = {
-        "Technolog hl. strojovna": { hint: "Velká strojovna – odečty ráno 4:00–6:00", list: [
+        "Technolog hl. strojovna": { hint: "Velká strojovna – odečty ráno 4:00–6:00", okno: [4, 6], list: [
             { id: "S01", name: "Spotřeba elektřiny", unit: "MWh" },
             { id: "S02", name: "Spotřeba plynu", unit: "m³" },
             { id: "S03", name: "ČOV", unit: "m³" },
@@ -1622,7 +1622,7 @@
             { id: "S18", name: "Vodoměr gastro", unit: "m³" },
             { id: "S19", name: "Dopouštění do nového areálu", unit: "m³" }
         ] },
-        "Technolog Wellness": { hint: "Wellness a Nový areál", list: [
+        "Technolog Wellness": { hint: "Wellness a Nový areál – odečty ráno 5:00–6:00", okno: [5, 6], list: [
             { id: "W01", name: "Plynoměr Nový areál", unit: "m³" },
             { id: "W02", name: "ČOV Nový areál", unit: "m³" },
             { id: "W03", name: "Úpravna vody", unit: "m³" },
@@ -1635,7 +1635,7 @@
     };
     // Upozornění: nová hodnota nesmí být menší než minulá. Je-li minulá hodnota aspoň ODC_PRAH_MIN, upozorní i na nárůst o víc než ODC_PRAH_NARUST.
     const ODC_PRAH_MIN = 1000, ODC_PRAH_NARUST = 0.10;
-    let odcHistorie = [], odcCyklus = 0;
+    let odcHistorie = [], odcCyklus = 0, odcDraftTs = {};
     let odcLast = {}, odcDraft = {}, odcWorker = null, odcStream = null, odcRunning = false, odcId = null, odcPoslednicet = "", odcShoda = 0;
  
     function odcSeznam() { return (METERS[role] && METERS[role].list) || []; }
@@ -1658,7 +1658,7 @@
         if (minule >= ODC_PRAH_MIN && (hodnota - minule) > minule * ODC_PRAH_NARUST) return '⚠️ Vzrostlo o víc než ' + Math.round(ODC_PRAH_NARUST * 100) + ' % oproti minule (' + odcFormat(minule) + '). Zkontroluj číslo.';
         return '';
     }
-    function odcUlozKoncept() { try { localStorage.setItem('odc_draft_' + tech, JSON.stringify(odcDraft)); } catch (e) {} }
+    function odcUlozKoncept() { try { localStorage.setItem('odc_draft_' + tech, JSON.stringify(odcDraft)); localStorage.setItem('odc_ts_' + tech, JSON.stringify(odcDraftTs)); } catch (e) {} }
  
     function odcRenderSeznam() {
         const cfg = METERS[role];
@@ -1723,6 +1723,7 @@
     }
     function odcOtevriZalozku() {
         try { odcDraft = JSON.parse(localStorage.getItem('odc_draft_' + tech) || '{}') || {}; } catch (e) { odcDraft = {}; }
+        try { odcDraftTs = JSON.parse(localStorage.getItem('odc_ts_' + tech) || '{}') || {}; } catch (e) { odcDraftTs = {}; }
         odcRenderSeznam();
         odcNactiMinule();
     }
@@ -1739,10 +1740,19 @@
             const u = odcUpozorneni(m.id, c);
             if (u) upozorneni.push(m.name + ' – ' + u.replace('⚠️ ', ''));
             const l = odcLast[m.id];
-            odeslat.push({ id: m.id, name: m.name, unit: m.unit, value: c, previous: l ? Number(l.value) : null, warning: !!u });
+            odeslat.push({ id: m.id, name: m.name, unit: m.unit, value: c, previous: l ? Number(l.value) : null, warning: !!u, ts: odcDraftTs[m.id] || Date.now() });
         }
         if (!odeslat.length) { alert('Nejsou zadané žádné hodnoty.'); return; }
+        const okno = METERS[role] && METERS[role].okno;
+        const mimoCas = [];
+        if (okno) {
+            odeslat.forEach(o => {
+                const d = new Date(o.ts), min = d.getHours() * 60 + d.getMinutes();
+                if (min < okno[0] * 60 || min >= okno[1] * 60) mimoCas.push(o.name + ' (zapsáno v ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ')');
+            });
+        }
         let zprava = 'Odeslat ' + odeslat.length + ' odečtů?';
+        if (mimoCas.length) zprava += '\n\n🕒 MIMO ČAS ODEČTŮ (' + okno[0] + ':00–' + okno[1] + ':00), vedoucí to uvidí:\n' + mimoCas.join('\n');
         if (chybi.length) zprava += '\n\nNezadáno (' + chybi.length + '): ' + chybi.join(', ');
         if (upozorneni.length) zprava += '\n\nUPOZORNĚNÍ:\n' + upozorneni.join('\n');
         if (!confirm(zprava)) return;
@@ -1750,7 +1760,7 @@
         btn.disabled = true;
         try {
             await addToQueue('meter_readings', 'ODECTY', JSON.stringify(odeslat));
-            odeslat.forEach(o => { delete odcDraft[o.id]; });
+            odeslat.forEach(o => { delete odcDraft[o.id]; delete odcDraftTs[o.id]; });
             odcUlozKoncept();
             odcRenderSeznam();
             playOk();
@@ -1934,6 +1944,7 @@
         const el = document.getElementById('odc-in-' + id);
         if (!el) return;
         el.value = txt;
+        if (txt) odcDraftTs[id] = Date.now(); else delete odcDraftTs[id];   // čas, kdy technik hodnotu zapsal
         odcVstup(id);
     }
     function odcRucne() {
@@ -1994,17 +2005,18 @@
             if (d.status !== 'OK') { list.innerHTML = '<div style="color:var(--danger);">Chyba: ' + escapeHtml(d.status || 'neznámá') + (d.status === 'UNAUTHORIZED' ? ' (nahraj novou verzi skriptu)' : '') + '</div>'; return; }
             metersData = d.meters || [];
             if (!metersData.length) { list.innerHTML = '<div style="color:#888;">Zatím nejsou žádné odečty.</div>'; return; }
-            const vaha = m => (m.flag ? 2 : 0) + (m.stale ? 1 : 0);
+            const vaha = m => (m.flag ? 2 : 0) + (m.casFlag ? 2 : 0) + (m.stale ? 1 : 0);
             const razeno = metersData.map((m, i) => ({ m, i })).sort((a, b) => vaha(b.m) - vaha(a.m));
             let html = '';
             razeno.forEach(o => {
                 const m = o.m;
                 const posl = m.last ? (fmtCisloSp(m.last.value) + ' ' + escapeHtml(m.unit) + ' (' + new Date(m.last.ts).toLocaleString('cs-CZ') + ')') : '–';
                 const den = (m.rate === null) ? 'spotřeba za den: zatím nelze určit' : ('za den: ' + fmtCisloSp(m.rate) + ' ' + escapeHtml(m.unit) + (m.baseline !== null ? ' (obvykle ' + fmtCisloSp(m.baseline) + ')' : ''));
-                html += '<button class="btn" style="background:#222; text-align:left; display:block; margin:0 0 6px; padding:10px; border:1px solid ' + (m.flag ? 'var(--warning)' : (m.stale ? '#888' : '#333')) + ';" onclick="showMeterDetail(' + o.i + ')">'
+                html += '<button class="btn" style="background:#222; text-align:left; display:block; margin:0 0 6px; padding:10px; border:1px solid ' + ((m.flag || m.casFlag) ? 'var(--warning)' : (m.stale ? '#888' : '#333')) + ';" onclick="showMeterDetail(' + o.i + ')">'
                       + '<b>' + escapeHtml(m.name) + '</b> <span style="color:#888; font-size:11px;">' + escapeHtml(m.role) + '</span><br>'
                       + '<span style="font-size:13px;">' + posl + '<br>' + den + '</span>'
                       + (m.flag ? '<br><span style="color:var(--warning); font-size:13px;">' + escapeHtml(m.flag) + '</span>' : '')
+                      + (m.casFlag ? '<br><span style="color:var(--danger); font-size:13px;">🕒 ' + escapeHtml(m.casFlag) + '</span>' : '')
                       + (m.stale ? '<br><span style="color:#aaa; font-size:12px;">⏰ poslední odečet je starší než 36 hodin</span>' : '')
                       + '</button>';
             });
@@ -2026,7 +2038,7 @@
  
     // Připomenutí odečtů v záložce OPERATIVA: po zadané hodině, pokud dnes nikdo z role žádný odečet nezapsal.
     // Hodina po které se připomíná; null = nepřipomínat (Wellness zatím nemá stanovenou hodinu).
-    const ODC_PRIPOMENUTI = { "Technolog hl. strojovna": 6, "Technolog Wellness": null };
+    const ODC_PRIPOMENUTI = { "Technolog hl. strojovna": 6, "Technolog Wellness": 6 };
     function odcAktualizujPripomenuti() {
         const b = document.getElementById('odc-banner');
         if (!b) return;
