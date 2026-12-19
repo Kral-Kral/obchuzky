@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.46.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.46.1 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -3539,8 +3539,8 @@
         let h = '<div style="display:flex; gap:6px; margin:12px 0 10px;">';
         meterSkupiny.forEach((s, i) => {
             const aktivni = (i === meterVybrana);
-            h += '<button class="btn" onclick="meterVyber(' + i + ')" style="flex:1; margin:0; padding:10px 4px; font-size:14px; background:' + (aktivni ? '#0a84ff' : '#333') + ';">' + s.nadpis +
-                 '<br><span style="font-size:11px; font-weight:normal;">' + s.pocet + ' měřidel' + (s.varovani ? ' · <span style="color:' + (aktivni ? '#fff' : 'var(--warning)') + ';">⚠️ ' + s.varovani + '</span>' : '') + '</span></button>';
+            h += '<button class="btn" onclick="meterVyber(' + i + ')" style="flex:1; margin:0; padding:10px 4px; font-size:14px; background:' + (aktivni ? '#0a84ff' : '#333') + ';">' + '<span style="display:block;">' + s.nadpis + '</span>' +
+                 '<span style="display:block; font-size:11px; font-weight:normal; margin-top:2px;">' + s.pocet + ' měřidel' + (s.varovani ? ' · <span style="color:' + (aktivni ? '#fff' : 'var(--warning)') + ';">⚠️ ' + s.varovani + '</span>' : '') + '</span></button>';
         });
         h += '</div>';
         h += meterSkupiny.length ? meterSkupiny[meterVybrana].html : '';
@@ -3586,11 +3586,11 @@
             const skupiny = SKUPINY_ODC.map(s => ({ nadpis: s.nadpis, polozky: razeno.filter(o => o.m.role === s.klic) }));
             const ostatni = razeno.filter(o => zname.indexOf(o.m.role) === -1);
             if (ostatni.length) skupiny.push({ nadpis: '📋 OSTATNÍ', polozky: ostatni });
-            meterSkupiny = skupiny.filter(s => s.polozky.length).map(s => ({
+            meterSkupiny = skupiny.filter((s, i) => s.polozky.length || i < SKUPINY_ODC.length).map(s => ({
                 nadpis: s.nadpis,
                 pocet: s.polozky.length,
                 varovani: s.polozky.filter(o => vaha(o.m) > 0).length,
-                html: s.polozky.map(kartaHtml).join('')
+                html: s.polozky.length ? s.polozky.map(kartaHtml).join('') : '<div style="color:#888; padding:12px 4px;">Zatím tu nejsou žádné odečty.</div>'
             }));
             if (meterVybrana >= meterSkupiny.length || meterVybrana < 0) meterVybrana = 0;
             meterVykresli();
