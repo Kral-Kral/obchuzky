@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.31.0 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.31.1 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -1148,7 +1148,7 @@
         const silna = v.polozky.some(p => p.stupen >= 2);
         document.getElementById('pocasi-nadpis').innerText = silna ? '⚠️ SILNÁ VÝSTRAHA POČASÍ' : '⚠️ VÝSTRAHA POČASÍ';
         document.getElementById('pocasi-nadpis').style.color = silna ? '#ff5252' : '#ff9800';
-        document.getElementById('pocasi-seznam').innerHTML = v.polozky.map(p => '<div style="margin-bottom:10px;">' + (p.typ === 'BOURKA' ? '⛈️ ' : p.typ === 'DEST' ? '🌧️ ' : '💨 ') + escapeHtml(p.text) + '</div>').join('');
+        document.getElementById('pocasi-seznam').innerHTML = v.polozky.map(p => '<div style="margin-bottom:10px;">' + (p.typ === 'BOURKA' ? '⛈️ ' : p.typ === 'DEST' ? '🌧️ ' : p.typ === 'LEDOVKA' ? '🧊 ' : '💨 ') + escapeHtml(p.text) + '</div>').join('');
         document.getElementById('pocasi-pokyn').innerText = v.pokyn || '';
         const pruh = document.getElementById('pocasi-pruh');
         pruh.style.background = silna ? '#ff5252' : '#ff9800';
