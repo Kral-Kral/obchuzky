@@ -78,7 +78,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.36.2 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.37.1 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -151,6 +151,14 @@
         </div>
         <input type="file" id="prekl-foto" accept="image/*" capture="environment" style="display:none;" onchange="preklFoto(this)">
         <button class="btn" style="background:#1d5a7a;" onclick="document.getElementById('prekl-foto').click()">📷 VYFOTIT TEXT</button>
+        <div id="prekl-vyber" style="display:none; margin-bottom:8px;">
+            <div style="font-size:13px; color:#ffcc80; text-align:left; margin-bottom:4px;">Táhni prstem přes text, který chceš přeložit. Vytvoří se žlutý rámeček, zbytek fotky se ztmaví. Pak stiskni PŘEČÍST.</div>
+            <canvas id="prekl-platno" style="width:100%; touch-action:none; border:2px solid #4a7a9a; border-radius:6px; background:#000;" onpointerdown="preklVyberStart(event)" onpointermove="preklVyberTah(event)" onpointerup="preklVyberKonec(event)" onpointercancel="preklVyberKonec(event)"></canvas>
+            <div style="display:flex; gap:8px; margin-top:6px;">
+                <button class="btn" style="background:var(--success); flex:3; margin:0;" onclick="preklPrecti()">🔍 PŘEČÍST VYBRANÝ TEXT</button>
+                <button class="btn" style="background:#555; flex:1; margin:0;" onclick="preklZrus()">✖</button>
+            </div>
+        </div>
         <div id="prekl-stav" style="font-size:13px; color:#9cc9e8; text-align:left; min-height:18px; margin-bottom:6px;"></div>
         <textarea id="prekl-zdroj" style="min-height:130px;" maxlength="3000" placeholder="Sem se vloží rozpoznaný text z fotky. Můžeš ho opravit, nebo sem text rovnou napsat."></textarea>
         <button id="btn-prekl" class="btn" style="background:var(--success);" onclick="preklPreloz()">🌐 PŘELOŽIT</button>
@@ -314,7 +322,7 @@
     </div>
 </div>
 
-<div id="pocasi-pruh" onclick="pocasiOtevri()" style="display:none; position:fixed; top:0; left:0; right:0; z-index:3900; background:#ff9800; color:#000; font-weight:bold; font-size:14px; text-align:center; padding:8px 6px; cursor:pointer;">⚠️ VÝSTRAHA POČASÍ – klepni pro podrobnosti</div>
+<div id="pocasi-pruh" onclick="pocasiOtevri()" style="display:none; position:fixed; top:calc(env(safe-area-inset-top, 0px) + 4px); right:6px; z-index:3900; background:#ff9800; color:#000; font-weight:bold; font-size:15px; line-height:1; padding:5px 10px; border-radius:16px; box-shadow:0 1px 4px rgba(0,0,0,0.6); cursor:pointer; opacity:0.92;">⚠️</div>
 <div id="pocasi-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.97); z-index:4000; flex-direction:column; padding:20px; box-sizing:border-box; overflow-y:auto;">
     <div id="pocasi-nadpis" style="color:#ff9800; font-weight:bold; font-size:26px; margin-bottom:14px;">⚠️ VÝSTRAHA POČASÍ</div>
     <div id="pocasi-seznam" style="color:#fff; font-size:20px; line-height:1.5; margin-bottom:16px;"></div>
@@ -1249,7 +1257,7 @@
         document.getElementById('pocasi-pokyn').innerText = v.pokyn || '';
         const pruh = document.getElementById('pocasi-pruh');
         pruh.style.background = kriticka ? '#b71c1c' : (silna ? '#ff5252' : '#ff9800');
-        pruh.innerText = '⚠️ ' + v.polozky.map(p => p.text).join(' • ');
+        pruh.innerText = '⚠️ ' + v.polozky.map(p => p.typ === 'BOURKA' ? '⛈️' : p.typ === 'DEST' ? '🌧️' : p.typ === 'LEDOVKA' ? '🧊' : '💨').join(' ');
     }
     function pocasiOtevri() { if (pocasiVystraha) { pocasiVykresli(pocasiVystraha); document.getElementById('pocasi-modal').style.display = 'flex'; } }
     function pocasiPotvrd() {
@@ -1433,29 +1441,133 @@
             const url = URL.createObjectURL(file);
             const img = new Image();
             img.onload = () => {
-                const max = 2000, k = Math.min(1, max / Math.max(img.width, img.height));
+                const max = 3000, k = Math.min(1, max / Math.max(img.width, img.height));
                 const c = document.createElement('canvas');
                 c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
                 c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
                 URL.revokeObjectURL(url);
                 res(c);
             };
-            img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('fotka')); };
+            img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('fotku se nepodařilo otevřít')); };
             img.src = url;
         });
+    }
+    // ----- výběr oblasti na fotce -----
+    let preklObraz = null, preklVyber = null, preklTah = null;
+    function preklVykresliVyber() {
+        const c = document.getElementById('prekl-platno');
+        if (!c || !preklObraz) return;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(preklObraz, 0, 0, c.width, c.height);
+        const r = preklVyber;
+        if (r && r.w > 0 && r.h > 0) {
+            ctx.fillStyle = 'rgba(0,0,0,0.55)';
+            ctx.fillRect(0, 0, c.width, r.y);
+            ctx.fillRect(0, r.y + r.h, c.width, c.height - r.y - r.h);
+            ctx.fillRect(0, r.y, r.x, r.h);
+            ctx.fillRect(r.x + r.w, r.y, c.width - r.x - r.w, r.h);
+            ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = Math.max(3, c.width / 200);
+            ctx.strokeRect(r.x, r.y, r.w, r.h);
+        }
+    }
+    function preklBod(e) {
+        const c = document.getElementById('prekl-platno');
+        const b = c.getBoundingClientRect();
+        const sx = b.width ? c.width / b.width : 1, sy = b.height ? c.height / b.height : 1;
+        return { x: Math.max(0, Math.min(c.width, (e.clientX - b.left) * sx)), y: Math.max(0, Math.min(c.height, (e.clientY - b.top) * sy)) };
+    }
+    function preklVyberStart(e) {
+        if (!preklObraz) return;
+        if (e.preventDefault) e.preventDefault();
+        preklTah = preklBod(e); preklVyber = { x: preklTah.x, y: preklTah.y, w: 0, h: 0 };
+        try { document.getElementById('prekl-platno').setPointerCapture(e.pointerId); } catch (x) {}
+        preklVykresliVyber();
+    }
+    function preklVyberTah(e) {
+        if (!preklTah) return;
+        if (e.preventDefault) e.preventDefault();
+        const p = preklBod(e);
+        preklVyber = { x: Math.min(p.x, preklTah.x), y: Math.min(p.y, preklTah.y), w: Math.abs(p.x - preklTah.x), h: Math.abs(p.y - preklTah.y) };
+        preklVykresliVyber();
+    }
+    function preklVyberKonec(e) {
+        if (!preklTah) return;
+        preklTah = null;
+        const c = document.getElementById('prekl-platno');
+        if (preklVyber && (preklVyber.w < c.width * 0.03 || preklVyber.h < c.height * 0.015)) preklVyber = null;   // jen ťuknutí = žádný výběr
+        preklVykresliVyber();
+    }
+    function preklZrus() {
+        preklObraz = null; preklVyber = null; preklTah = null;
+        document.getElementById('prekl-vyber').style.display = 'none';
+        preklStav('');
+    }
+    // Vyřízne vybranou oblast, zvětší malý výřez, převede na šedou a roztáhne kontrast (čte se tím mnohem líp).
+    function preklPripravVyrez(zdroj, sx, sy, sw, sh) {
+        let k = 1;
+        if (sw < 1200) k = Math.min(3, 1200 / sw);
+        if (sw * k > 3000) k = 3000 / sw;
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+        const ctx = c.getContext('2d');
+        ctx.drawImage(zdroj, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        try {
+            const im = ctx.getImageData(0, 0, c.width, c.height), d = im.data, hist = new Uint32Array(256);
+            const n = d.length / 4;
+            for (let i = 0; i < d.length; i += 4) { const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]); d[i] = d[i + 1] = d[i + 2] = g; hist[g]++; }
+            let lo = 0, hi = 255, acc = 0;
+            for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n * 0.02) { lo = v; break; } }
+            acc = 0;
+            for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= n * 0.02) { hi = v; break; } }
+            if (hi - lo > 20) {
+                const m = 255 / (hi - lo);
+                for (let i = 0; i < d.length; i += 4) { const g = Math.max(0, Math.min(255, Math.round((d[i] - lo) * m))); d[i] = d[i + 1] = d[i + 2] = g; }
+            }
+            ctx.putImageData(im, 0, 0);
+        } catch (e) { /* bez úpravy kontrastu */ }
+        return c;
+    }
+    // Zahodí řádky, které čtečka četla jako „klikyháky“ (nízká jistota, skoro žádná písmena).
+    function preklVycistiRadky(data) {
+        const pismen = (t) => (String(t).match(/\p{L}/gu) || []).length;
+        const radky = (data && data.lines) || [];
+        if (!radky.length) return String((data && data.text) || '');
+        let keep = radky.filter(l => l.confidence >= 45 && pismen(l.text) >= 2);
+        if (!keep.length) keep = radky.filter(l => pismen(l.text) >= 2);
+        return keep.map(l => String(l.text).trim()).filter(Boolean).join('\n');
     }
     async function preklFoto(inp) {
         const file = inp.files && inp.files[0];
         inp.value = '';
         if (!file) return;
-        preklStav('⏳ Čtu text z fotky… (poprvé to trvá déle, stahuje se rozpoznávání)');
         try {
-            const platno = await preklObrazNaPlatno(file);
+            const zdroj = await preklObrazNaPlatno(file);
+            preklObraz = zdroj; preklVyber = null; preklTah = null;
+            const c = document.getElementById('prekl-platno');
+            c.width = Math.min(1000, zdroj.width); c.height = Math.max(1, Math.round(c.width * zdroj.height / zdroj.width));
+            document.getElementById('prekl-vyber').style.display = 'block';
+            preklVykresliVyber();
+            preklStav('Označ prstem text, který chceš přeložit, a stiskni PŘEČÍST. Bez označení se čte celá fotka (to bývá nepřesné).');
+        } catch (e) { preklStav('Fotku se nepodařilo otevřít: ' + chybaText(e)); }
+    }
+    async function preklPrecti() {
+        if (!preklObraz) { preklStav('Nejdřív vyfoť text.'); return; }
+        const c = document.getElementById('prekl-platno');
+        let sx = 0, sy = 0, sw = preklObraz.width, sh = preklObraz.height, vyrez = false;
+        if (preklVyber && preklVyber.w > 0 && preklVyber.h > 0) {
+            const k = preklObraz.width / c.width, okraj = 4;
+            sx = Math.max(0, Math.round(preklVyber.x * k) - okraj); sy = Math.max(0, Math.round(preklVyber.y * k) - okraj);
+            sw = Math.min(preklObraz.width - sx, Math.round(preklVyber.w * k) + 2 * okraj); sh = Math.min(preklObraz.height - sy, Math.round(preklVyber.h * k) + 2 * okraj);
+            vyrez = true;
+        }
+        preklStav('⏳ Čtu označený text… (poprvé to trvá déle, stahuje se rozpoznávání)');
+        try {
             const jaz = document.getElementById('prekl-zdroj-jazyk').value;
             const w = await preklNactiOcr(jaz);
-            const r = await w.recognize(platno);
-            const txt = ((r && r.data && r.data.text) || '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-            if (!txt) { preklStav('Na fotce se nepodařilo najít text. Vyfoť blíž a rovně, nebo text napiš.'); return; }
+            try { await w.setParameters({ tessedit_pageseg_mode: vyrez ? '6' : '3' }); } catch (e) {}
+            const r = await w.recognize(preklPripravVyrez(preklObraz, sx, sy, sw, sh));
+            const txt = preklVycistiRadky(r && r.data).replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+            if (!txt) { preklStav('Nepodařilo se najít text. Označ menší část, vyfoť blíž a rovně, nebo text napiš.'); return; }
             document.getElementById('prekl-zdroj').value = txt;
             preklStav('Text rozpoznán. Zkontroluj ho (případně oprav) a stiskni PŘELOŽIT.');
         } catch (e) { preklStav('Rozpoznání textu se nepovedlo: ' + chybaText(e) + '. Zkus to znovu, nebo text napiš.'); }
