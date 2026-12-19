@@ -27,6 +27,8 @@
         #flash-ok, #flash-error { position: fixed; top:0; left:0; width:100%; height:100%; display:none; justify-content:center; align-items:center; z-index:10000; }
         #flash-ok { background: var(--success); } #flash-error { background: var(--danger); }
         .btn { border: none; font-weight: bold; width: 100%; padding: 18px; font-size: 17px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; color: white; cursor: pointer; border-radius: 4px; }
+        @keyframes pocasi-blik { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.25; transform: scale(1.25); } 100% { opacity: 1; transform: scale(1); } }
+        .pocasi-blika { animation: pocasi-blik 0.9s infinite; }
         @keyframes cin-blink { 0% { opacity: 1; } 50% { opacity: 0.35; } 100% { opacity: 1; } }
         .cin-blink { animation: cin-blink 0.9s infinite; }
         .btn-hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -78,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.37.1 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.38.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -1239,7 +1241,7 @@
     }
 
     // ---------- VÝSTRAHA POČASÍ: okno pro všechny přihlášené (bouřka, silný déšť, vítr) ----------
-    let pocasiAlarmT = null, pocasiVystraha = null, pocasiSpusteno = false;
+    let pocasiAlarmT = null, pocasiVystraha = null, pocasiSpusteno = false, pocasiPosledniId = null;
     function pocasiAckId() { try { return localStorage.getItem('aqm_pocasi_ack') || ''; } catch (e) { return ''; } }
     function pocasiZastavZvuk() { if (pocasiAlarmT) { clearInterval(pocasiAlarmT); pocasiAlarmT = null; } }
     function pocasiZvuk() {
@@ -1256,6 +1258,7 @@
         document.getElementById('pocasi-seznam').innerHTML = v.polozky.map(p => '<div style="margin-bottom:10px;">' + (p.typ === 'BOURKA' ? '⛈️ ' : p.typ === 'DEST' ? '🌧️ ' : p.typ === 'LEDOVKA' ? '🧊 ' : '💨 ') + escapeHtml(p.text) + '</div>').join('');
         document.getElementById('pocasi-pokyn').innerText = v.pokyn || '';
         const pruh = document.getElementById('pocasi-pruh');
+        pruh.classList.toggle('pocasi-blika', pocasiAckId() !== v.id || (Date.now() - (v.vytvoreno || 0)) < 30 * 60000);   // bliká, dokud není potvrzeno a ještě 30 minut po každé změně
         pruh.style.background = kriticka ? '#b71c1c' : (silna ? '#ff5252' : '#ff9800');
         pruh.innerText = '⚠️ ' + v.polozky.map(p => p.typ === 'BOURKA' ? '⛈️' : p.typ === 'DEST' ? '🌧️' : p.typ === 'LEDOVKA' ? '🧊' : '💨').join(' ');
     }
@@ -1264,6 +1267,7 @@
         try { if (pocasiVystraha) localStorage.setItem('aqm_pocasi_ack', pocasiVystraha.id); } catch (e) {}
         pocasiZastavZvuk();
         document.getElementById('pocasi-modal').style.display = 'none';
+        if (pocasiVystraha) pocasiVykresli(pocasiVystraha);
     }
     async function pocasiZkontroluj() {
         if (!tech || !navigator.onLine) return;
@@ -1282,7 +1286,8 @@
             pocasiVykresli(v);
             document.getElementById('pocasi-pruh').style.display = 'block';
             const otevrene = document.getElementById('pocasi-modal').style.display === 'flex';
-            if (!otevrene && pocasiAckId() !== v.id) { document.getElementById('pocasi-modal').style.display = 'flex'; pocasiZvuk(); }
+            if (pocasiAckId() !== v.id && (!otevrene || pocasiPosledniId !== v.id)) { document.getElementById('pocasi-modal').style.display = 'flex'; pocasiZvuk(); }
+            pocasiPosledniId = v.id;
         } catch (e) {}
     }
     function pocasiSpust() {
