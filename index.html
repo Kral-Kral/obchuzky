@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.43.2 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.44.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -103,6 +103,8 @@
         <button class="btn" id="boss-tab-btn-msg" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('msg')">📣 ZPRÁVA</button>
         <button class="btn" id="boss-tab-btn-prekl" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('prekl')">🌐 PŘEKLAD</button>
         <button class="btn" id="boss-tab-btn-zar" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zar')">📱 ZAŘÍZENÍ</button>
+        <button class="btn" id="boss-tab-btn-osob" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('osob')">💪🏻 POCHVALA / 😤 VÝTKA</button>
+        <button class="btn" id="boss-tab-btn-zav" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zav')">🛠️ ZÁVADY</button>
     </div>
 
     <div id="boss-tab-board">
@@ -188,6 +190,26 @@
         <div id="shifts-detail" style="display:none; text-align:left; background:#111; padding:10px; border-radius:4px; margin-top:10px; font-size:13px; white-space:pre-wrap; word-break:break-word; line-height:1.45; max-height:480px; overflow-y:auto;"></div>
     </div>
 
+    <div id="boss-tab-osob" class="hidden">
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">💬 ZPRÁVA OD VEDOUCÍHO</h4>
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Přijde jen vybraným lidem v aplikaci, ne do Telegramu. Zobrazí se jim jako „Zpráva od vedoucího“ (bez jména odesílatele), dokud ji nepotvrdí.</div>
+        <div style="display:flex; gap:8px; margin-bottom:8px;">
+            <button class="btn" id="osob-druh-POCHVALA" style="flex:1; margin:0; background:#1a5c27;" onclick="osobDruhNastav('POCHVALA')">💪🏻 POCHVALA</button>
+            <button class="btn" id="osob-druh-VYTKA" style="flex:1; margin:0; background:#333;" onclick="osobDruhNastav('VYTKA')">😤 VÝTKA</button>
+        </div>
+        <div class="tech-grid" id="osob-cile"></div>
+        <textarea id="osob-text" style="min-height:100px;" maxlength="500" placeholder="Text zprávy..."></textarea>
+        <button id="btn-osob" class="btn" style="background:#1a5c27;" onclick="osobOdeslat()">ODESLAT</button>
+        <h4 style="margin:18px 0 5px; text-align:left; color:#ccc;">👁 KDO PŘEČETL</h4>
+        <div id="osob-stav" style="text-align:left; font-size:14px;"></div>
+    </div>
+
+    <div id="boss-tab-zav" class="hidden">
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Hlášené závady. Technik u sebe vidí, co se s jeho závadou děje (a tvoji poznámku).</div>
+        <div id="zav-seznam" style="text-align:left;"></div>
+        <button class="btn" style="background:#333;" onclick="zavadyNactiSeznam()">🔄 OBNOVIT SEZNAM</button>
+    </div>
+
     <div id="boss-tab-zar" class="hidden">
         <div id="zar-rezim" style="text-align:left; background:#111; padding:8px; border-radius:4px; margin-bottom:10px; font-size:13px; color:#ccc;"></div>
         <button class="btn" style="background:#1a5c27;" onclick="zarizeniSchvalVse()">✅ SCHVÁLIT VŠECHNY ČEKAJÍCÍ</button>
@@ -253,6 +275,8 @@
     <div class="slider-container" id="sos-slider"><div id="sos-text" class="slider-text">>>> SOS PŘEJETÍ >>></div><div id="h-sos" class="slider-handle">🆘</div></div>
     <div class="slider-container" style="border-color:#fff; background:#222; margin-top:10px;" id="call-slider"><div class="slider-text" style="color:#fff;">>>> VOLAT 112 / VEDENÍ >>></div><div id="h-call" class="slider-handle" style="background:#fff; color:#000;">📞</div></div>
 
+    <button id="btn-ai" class="btn hidden" style="background:#2a2a40; border:1px solid #7e57c2;" onclick="aiOtevri()">Zeptej se 🧌</button>
+
     <div class="card" id="history-section">
         <div id="status-area" onclick="processQueue()">
             <div id="status" style="font-weight:bold; font-size:12px; color:var(--success);">ONLINE</div>
@@ -317,6 +341,10 @@
         </div>
         <button id="btn-send-issue" class="btn" style="background:var(--danger);" onclick="sendIssueReport()">📧 ODESLAT</button>
     </div>
+    <div class="card" id="moje-zavady-card" style="display:none;">
+        <h4 style="margin:0 0 8px; text-align:left; color:#ccc;">📋 MOJE HLÁŠENÍ</h4>
+        <div id="moje-zavady" style="text-align:left; font-size:14px;"></div>
+    </div>
 </div>
 
 <div id="tab-odecty" class="hidden" style="padding-bottom:70px;">
@@ -364,6 +392,24 @@
         <div id="zprava-od" style="color:#aaa; font-size:14px; margin-bottom:8px;"></div>
         <div id="zprava-obsah" style="margin:10px 0 16px; font-size:26px; color:white; white-space:pre-wrap; word-break:break-word;"></div>
         <button class="btn" style="background:var(--success);" onclick="zpravaPotvrd()">ROZUMÍM</button>
+    </div>
+</div>
+
+<div id="osob-box" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:100000; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+    <div class="card" id="osob-karta" style="border:5px solid #4caf50; width:100%; max-width:520px; text-align:center;">
+        <div style="font-weight:bold; color:#ddd; font-size:18px; margin-bottom:6px;">Zpráva od vedoucího.</div>
+        <div id="osob-nadpis" style="font-weight:bold; font-size:26px; margin-bottom:8px;"></div>
+        <div id="osob-obsah" style="margin:10px 0 16px; font-size:24px; color:white; white-space:pre-wrap; word-break:break-word;"></div>
+        <button class="btn" style="background:var(--success);" onclick="osobniPotvrd()">ROZUMÍM</button>
+    </div>
+</div>
+
+<div id="ai-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:100400; align-items:center; justify-content:center; padding:30px; box-sizing:border-box;">
+    <div class="card" style="border:3px solid #7e57c2; width:100%; max-width:340px; text-align:center;">
+        <div style="font-size:42px;">🧌</div>
+        <div style="color:#fff; font-size:18px; margin:8px 0 14px;">Ani Vaibar neví všechno, zkus AI.</div>
+        <a href="https://gemini.google.com/app" target="_blank" rel="noopener" onclick="aiZavri()" class="btn" style="display:block; background:#7e57c2; color:#fff; text-decoration:none;">✨ OTEVŘÍT GEMINI</a>
+        <button class="btn" style="background:#333;" onclick="aiZavri()">ZAVŘÍT</button>
     </div>
 </div>
 
@@ -661,6 +707,7 @@
         document.getElementById('nav-odecty').classList.toggle('active', t==='odecty');
         document.getElementById('nav-cin').classList.toggle('active', t==='cinnosti');
         if (t === 'cinnosti') { try { cinnostiNacti(); } catch (e) {} }
+        if (t === 'zavady') { try { mojeZavadyNacti(); } catch (e) {} }
         if(t!=='schudky') stopLadderScanner();
         if(t==='schudky') loadLadders();
         if(t!=='odecty') odcZavriKameru();
@@ -675,6 +722,12 @@
         document.getElementById('boss-tab-msg').classList.toggle('hidden', t !== 'msg');
         document.getElementById('boss-tab-prekl').classList.toggle('hidden', t !== 'prekl');
         document.getElementById('boss-tab-zar').classList.toggle('hidden', t !== 'zar');
+        document.getElementById('boss-tab-osob').classList.toggle('hidden', t !== 'osob');
+        document.getElementById('boss-tab-zav').classList.toggle('hidden', t !== 'zav');
+        document.getElementById('boss-tab-btn-osob').style.background = (t === 'osob') ? 'var(--primary)' : '#333';
+        document.getElementById('boss-tab-btn-zav').style.background = (t === 'zav') ? 'var(--primary)' : '#333';
+        if (t === 'osob') { osobDruhNastav(osobDruh); osobStavNacti(); }
+        if (t === 'zav') zavadyNactiSeznam();
         document.getElementById('boss-tab-btn-zar').style.background = (t === 'zar') ? 'var(--primary)' : '#333';
         if (t === 'zar') zarizeniNactiSeznam();
         document.getElementById('boss-tab-btn-prekl').style.background = (t === 'prekl') ? 'var(--primary)' : '#333';
@@ -888,6 +941,7 @@
                 seznam.forEach(name => {
                     grid.innerHTML += `<label class="tech-item"><input type="checkbox" name="target-tech" value="${escapeHtml(name)}"> ${escapeHtml(name)}</label>`;
                 });
+                try { osobNaplnJmena(seznam); } catch (e) {}
             };
             let ulozenySeznam = [];
             try { ulozenySeznam = JSON.parse(localStorage.getItem('aqm_techlist') || '[]') || []; } catch (e) { ulozenySeznam = []; }
@@ -900,11 +954,12 @@
             document.getElementById('boss-card').classList.remove('hidden');
             showBossTab('board');
             loadOnlineStatus();
-            zarizeniOdznak();
-            setInterval(() => { loadOnlineStatus(); bossStavObnov(); zarizeniOdznak(); }, 10000);
+            zarizeniOdznak(); zavadyOdznak();
+            setInterval(() => { loadOnlineStatus(); bossStavObnov(); zarizeniOdznak(); zavadyOdznak(); }, 10000);
         } else {
             document.getElementById('main-nav').classList.remove('hidden');
             if (cinJeTechnolog()) document.getElementById('nav-cin').classList.remove('hidden');
+            if (!novaFunkceZakazana()) { document.getElementById('btn-ai').classList.remove('hidden'); mojeZavadySpust(); }
             if (METERS[role]) {
                 document.getElementById('nav-odecty').classList.remove('hidden');
                 odcNactiMinule();
@@ -1459,6 +1514,8 @@
     function bossStavObnov() {
         const viditelne = (id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); };
         if (viditelne('boss-tab-zar')) zarizeniNactiSeznam();
+        else if (viditelne('boss-tab-osob')) osobStavNacti();
+        else if (viditelne('boss-tab-zav')) zavadyNactiSeznam();
         else if (viditelne('boss-tab-msg')) zpravyStavNacti();
         else if (viditelne('boss-tab-board')) ukolyStavNacti();
     }
@@ -1637,6 +1694,176 @@
         } catch (e) { out.style.display = 'block'; out.innerText = 'Překlad se nepodařil: ' + chybaText(e); }
         btn.disabled = false; btn.innerText = '🌐 PŘELOŽIT';
     }
+
+    // ===== Pochvala / výtka (vedoucí -> vybraní lidé) =====
+    let osobDruh = 'POCHVALA', osobAktId = null, osobHotove = {};
+    try { osobHotove = JSON.parse(localStorage.getItem('aqm_osobni_hotove') || '{}') || {}; } catch (e) { osobHotove = {}; }
+    function osobNaplnJmena(seznam) {
+        const g = document.getElementById('osob-cile'); if (!g) return;
+        const vybrana = Array.from(document.querySelectorAll('input[name="osob-cil"]:checked')).map(c => c.value);
+        g.innerHTML = (seznam || []).map(n => `<label class="tech-item"><input type="checkbox" name="osob-cil" value="${escapeHtml(n)}"${vybrana.indexOf(n) !== -1 ? ' checked' : ''}> ${escapeHtml(n)}</label>`).join('');
+    }
+    function osobDruhNastav(d) {
+        osobDruh = d;
+        document.getElementById('osob-druh-POCHVALA').style.background = d === 'POCHVALA' ? '#1a5c27' : '#333';
+        document.getElementById('osob-druh-VYTKA').style.background = d === 'VYTKA' ? '#b26a00' : '#333';
+        document.getElementById('btn-osob').style.background = d === 'POCHVALA' ? '#1a5c27' : '#b26a00';
+        document.getElementById('btn-osob').innerText = d === 'POCHVALA' ? '💪🏻 ODESLAT POCHVALU' : '😤 ODESLAT VÝTKU';
+    }
+    async function osobOdeslat() {
+        const komu = Array.from(document.querySelectorAll('input[name="osob-cil"]:checked')).map(c => c.value);
+        const text = document.getElementById('osob-text').value.trim();
+        if (!komu.length) return alert('Vyber alespoň jedno jméno.');
+        if (text.length < 2) return alert('Napiš text zprávy.');
+        if (!confirm((osobDruh === 'POCHVALA' ? '💪🏻 Poslat POCHVALU' : '😤 Poslat VÝTKU') + ' (' + komu.length + ' lidem)?\n\n' + komu.join(', ') + '\n\n' + text)) return;
+        const btn = document.getElementById('btn-osob'); const puvodni = btn.innerText;
+        btn.disabled = true; btn.innerText = '⏳ ODESÍLÁM...';
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'personal_send', technician: tech, pin: authPin, druh: osobDruh, text: text, komu: komu }) }, 25000);
+            const d = await r.json();
+            if (d.status === 'OK') {
+                document.getElementById('osob-text').value = '';
+                document.querySelectorAll('input[name="osob-cil"]').forEach(c => { c.checked = false; });
+                playOk(); alert('Odesláno: ' + d.odeslano + ' lidem. Uvidí to při nejbližší kontrole v aplikaci.');
+                osobStavNacti();
+            } else if (d.status === 'UNAUTHORIZED') { playErr(); alert(STARY_SERVER); }
+            else { playErr(); alert(d.message || 'Nepodařilo se odeslat.'); }
+        } catch (e) { playErr(); alert('Nepodařilo se odeslat: ' + chybaText(e)); }
+        btn.disabled = false; btn.innerText = puvodni;
+    }
+    async function osobStavNacti() {
+        const box = document.getElementById('osob-stav'); if (!box) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'personal_status', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status !== 'OK') { box.innerText = 'Přehled se nepodařilo načíst.'; return; }
+            if (!d.zpravy.length) { box.innerHTML = '<div style="color:#888;">Zatím nic neodesláno.</div>'; return; }
+            box.innerHTML = d.zpravy.map(z => '<div style="background:#111; border-radius:6px; padding:8px; margin-bottom:8px;"><div style="color:#ccc;">' + (z.druh === 'POCHVALA' ? '💪🏻' : '😤') + ' <b>' + escapeHtml(z.cas) + '</b> ' + escapeHtml(z.text) + '</div>' +
+                z.lide.map(l => '<div style="color:' + (l.precetl ? '#7CFC9A' : '#ffb74d') + '; padding:2px 0;">' + (l.precetl ? '✅ ' : '⏳ ') + escapeHtml(l.jmeno) + (l.precetl ? ' <span style="color:#888;">přečetl ' + escapeHtml(l.cas) + '</span>' : ' nepřečetl') + '</div>').join('') + '</div>').join('');
+        } catch (e) { box.innerText = 'Bez spojení.'; }
+    }
+    function osobniPrijata(o) {
+        if (!o || !o.id) return;
+        if (osobHotove[o.id]) { osobniPosliPotvrzeni(o.id); return; }
+        if (osobAktId === o.id) return;
+        osobAktId = o.id;
+        const p = o.druh === 'POCHVALA';
+        const nadpis = document.getElementById('osob-nadpis');
+        nadpis.innerText = p ? '💪🏻 Pochvala 💪🏻' : '😤 Výtka';
+        nadpis.style.color = p ? '#7CFC9A' : '#ffb74d';
+        document.getElementById('osob-karta').style.borderColor = p ? '#4caf50' : '#ff9800';
+        document.getElementById('osob-obsah').innerText = o.text;
+        document.getElementById('osob-box').style.display = 'flex';
+        try { if (p) playOk(); if (navigator.vibrate) navigator.vibrate(p ? [150] : [300]); } catch (e) {}
+    }
+    function osobniPotvrd() {
+        const id = osobAktId; if (!id) return;
+        osobHotove[id] = Date.now();
+        try {
+            const k = Object.keys(osobHotove);
+            if (k.length > 40) k.sort((a, b) => osobHotove[a] - osobHotove[b]).slice(0, k.length - 40).forEach(x => delete osobHotove[x]);
+            localStorage.setItem('aqm_osobni_hotove', JSON.stringify(osobHotove));
+        } catch (e) {}
+        osobAktId = null;
+        document.getElementById('osob-box').style.display = 'none';
+        osobniPosliPotvrzeni(id);
+    }
+    let osobAckCas = {};
+    async function osobniPosliPotvrzeni(id) {
+        if (osobAckCas[id] && Date.now() - osobAckCas[id] < 8000) return;
+        osobAckCas[id] = Date.now();
+        try { const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'personal_ack', technician: tech, pin: authPin, id: id }) }, 15000); await r.json(); } catch (e) {}
+    }
+
+    // ===== Stav hlášených závad =====
+    const ZAV_BARVA = { 'NOVÁ': '#ff9800', 'ŘEŠÍ SE': '#29b6f6', 'VYŘEŠENO': '#4caf50', 'INFO': '#888' };
+    const ZAV_IKONA = { 'NOVÁ': '🆕', 'ŘEŠÍ SE': '🔧', 'VYŘEŠENO': '✅', 'INFO': 'ℹ️' };
+    let zavadySeznamData = [];
+    async function zavadyOdznak() {
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'issue_list', jenPocet: true, technician: tech, pin: authPin }) }, 15000);
+            const d = await r.json();
+            if (d.status !== 'OK') return;
+            const b = document.getElementById('boss-tab-btn-zav'); if (b) b.innerText = '🛠️ ZÁVADY' + (d.nove > 0 ? ' (' + d.nove + ')' : '');
+        } catch (e) {}
+    }
+    async function zavadyNactiSeznam() {
+        const box = document.getElementById('zav-seznam'); if (!box) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'issue_list', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status !== 'OK') { box.innerHTML = '<div style="color:#f66;">' + (d.status === 'UNAUTHORIZED' ? escapeHtml(STARY_SERVER) : 'Chyba: ' + escapeHtml(String(d.status))) + '</div>'; return; }
+            zavadySeznamData = d.zavady || [];
+            if (!zavadySeznamData.length) { box.innerHTML = '<div style="color:#666; padding:8px;">Zatím žádná hlášení (zobrazují se ta od nasazení této verze).</div>'; return; }
+            box.innerHTML = zavadySeznamData.map((z, i) => `<div style="background:#111; padding:8px; border-radius:4px; margin-bottom:8px; border-left:4px solid ${ZAV_BARVA[z.stav] || '#888'};">
+                <div><b>${escapeHtml(z.technik)}</b> <span style="color:#888; font-size:12px;">${escapeHtml(z.cas)}</span> <span style="color:${ZAV_BARVA[z.stav] || '#888'}; font-weight:bold;">${ZAV_IKONA[z.stav] || ''} ${escapeHtml(z.stav)}</span></div>
+                <div style="margin:4px 0;">${z.druh === 'INFO' ? 'ℹ️ ' : '🛠️ '}${escapeHtml(z.text)}</div>
+                ${z.poznamka ? `<div style="color:#9cc9e8; font-size:13px;">💬 ${escapeHtml(z.poznamka)}</div>` : ''}
+                ${z.druh === 'ZÁVADA' ? `<div style="display:flex; gap:6px; margin-top:6px;">
+                    ${z.stav !== 'ŘEŠÍ SE' ? `<button class="btn" style="background:#0277bd; padding:8px; margin:0;" onclick="zavadyNastav(${i},'ŘEŠÍ SE')">🔧 ŘEŠÍ SE</button>` : ''}
+                    ${z.stav !== 'VYŘEŠENO' ? `<button class="btn" style="background:#1a5c27; padding:8px; margin:0;" onclick="zavadyNastav(${i},'VYŘEŠENO')">✅ VYŘEŠENO</button>` : ''}
+                </div>` : ''}</div>`).join('');
+        } catch (e) { box.innerHTML = '<div style="color:#f66;">Chyba: ' + escapeHtml(chybaText(e)) + '</div>'; }
+    }
+    async function zavadyNastav(i, stav) {
+        const z = zavadySeznamData[i]; if (!z) return;
+        const poznamka = prompt('Poznámka pro technika (nepovinné, např. „Objednán díl, přijde ve čtvrtek“):', z.poznamka || '');
+        if (poznamka === null) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'issue_set', id: z.id, stav: stav, poznamka: poznamka, technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK') playOk(); else alert('Nepodařilo se uložit (' + d.status + ').');
+        } catch (e) { alert('Chyba: ' + chybaText(e)); }
+        zavadyNactiSeznam(); zavadyOdznak();
+    }
+    // Technik: moje hlášení a oznámení o změně stavu
+    let mojeZavadyTimer = null;
+    function mojeZavadySpust() {
+        if (mojeZavadyTimer) return;
+        setTimeout(() => { try { mojeZavadyNacti(); } catch (e) {} }, 6000);
+        mojeZavadyTimer = setInterval(() => { try { mojeZavadyNacti(); } catch (e) {} }, 180000);
+    }
+    function zavadyToast(text) {
+        let t = document.getElementById('zav-toast');
+        if (!t) {
+            t = document.createElement('div'); t.id = 'zav-toast';
+            t.style.cssText = 'position:fixed; top:70px; left:12px; right:12px; z-index:100300; background:#1a5c27; color:#fff; border:2px solid #4caf50; border-radius:8px; padding:12px; font-size:15px; text-align:center;';
+            document.body.appendChild(t);
+        }
+        t.innerText = text; t.style.display = 'block';
+        try { playOk(); } catch (e) {}
+        setTimeout(() => { t.style.display = 'none'; }, 9000);
+    }
+    async function mojeZavadyNacti() {
+        if (!tech || role === 'VEDOUCÍ' || novaFunkceZakazana()) return;
+        const card = document.getElementById('moje-zavady-card'), box = document.getElementById('moje-zavady');
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'my_issues', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status !== 'OK') { card.style.display = 'none'; return; }
+            const klic = 'aqm_zav_stav_' + tech;
+            let videno = null; try { videno = JSON.parse(localStorage.getItem(klic) || 'null'); } catch (e) { videno = null; }
+            const nove = {};
+            (d.zavady || []).forEach(z => {
+                nove[z.id] = z.stav;
+                if (videno && videno[z.id] && videno[z.id] !== z.stav && (z.stav === 'ŘEŠÍ SE' || z.stav === 'VYŘEŠENO')) {
+                    zavadyToast((z.stav === 'VYŘEŠENO' ? '✅ Vyřešeno: ' : '🔧 Řeší se: ') + z.text + (z.poznamka ? ' – ' + z.poznamka : ''));
+                }
+            });
+            try { localStorage.setItem(klic, JSON.stringify(nove)); } catch (e) {}
+            if (!d.zavady.length) { card.style.display = 'none'; return; }
+            card.style.display = 'block';
+            box.innerHTML = d.zavady.map(z => `<div style="background:#111; padding:8px; border-radius:4px; margin-bottom:6px; border-left:4px solid ${ZAV_BARVA[z.stav] || '#888'};">
+                <div style="font-size:12px; color:#888;">${escapeHtml(z.cas)} · ${z.druh === 'INFO' ? 'INFO' : 'ZÁVADA'}</div>
+                <div>${escapeHtml(z.text)}</div>
+                <div style="color:${ZAV_BARVA[z.stav] || '#888'}; font-weight:bold; margin-top:2px;">${ZAV_IKONA[z.stav] || ''} ${z.stav === 'INFO' ? 'odesláno' : escapeHtml(z.stav)}${z.zmena && z.stav !== 'NOVÁ' && z.stav !== 'INFO' ? ' <span style="color:#888; font-weight:normal; font-size:12px;">(' + escapeHtml(z.zmena) + ')</span>' : ''}</div>
+                ${z.poznamka ? `<div style="color:#9cc9e8; font-size:13px; margin-top:2px;">💬 ${escapeHtml(z.poznamka)}</div>` : ''}</div>`).join('');
+        } catch (e) {}
+    }
+
+    // ===== Zeptej se 🧌 =====
+    function aiOtevri() { document.getElementById('ai-modal').style.display = 'flex'; }
+    function aiZavri() { document.getElementById('ai-modal').style.display = 'none'; }
 
     // ===== Schvalování telefonů =====
     // Telefon má náhodné ID (nikde se nezobrazuje). Posílá se serveru s každým požadavkem; ověřuje se tam.
@@ -2078,6 +2305,7 @@
             const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'check', technician: tech, pin: authPin, role: role }) }, 25000);
             const d = await r.json();
             if (d.zarizeni !== undefined) zarizeniNastav(d.zarizeni);
+            if (d.osobni && !novaFunkceZakazana()) { osobniPrijata(d.osobni); }
             if (d.task) {
                 // Odolnost proti nesouladu verzí: pokud by backend vrátil úkol ve starém
                 // formátu (obyčejný text), převedeme ho na stejný tvar jako nový formát,
