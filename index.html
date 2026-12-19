@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.51.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.52.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -120,7 +120,7 @@
 
     <div id="boss-tab-msg" class="hidden">
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">📣 RYCHLÁ ZPRÁVA</h4>
-        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Přijde do Telegramu a do aplikace všem vybraným, kdo jsou přihlášení na aktuální směně (den 7:00–19:00, noc 19:00–7:00). Telegram se posílá celé skupině, nelze ho poslat jednomu člověku.</div>
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Přijde do aplikace všem vybraným, kdo jsou přihlášení na aktuální směně (den 7:00–19:00, noc 19:00–7:00), a do Telegramu skupině vybrané role (technolog hl. strojovny, Wellness, Nový areál, Údržba).</div>
         <div class="tech-grid" id="zprava-cile">
             <label class="tech-item"><input type="checkbox" name="zprava-cil" value="VSICHNI" onchange="zpravaCileZmena(this)"> 👥 VŠICHNI</label>
             <label class="tech-item"><input type="checkbox" name="zprava-cil" value="JMENO:Král" onchange="zpravaCileZmena(this)"> Král</label>
@@ -210,6 +210,7 @@
         <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Hlášené závady. Technik u sebe vidí, co se s jeho závadou děje (a tvoji poznámku).</div>
         <div id="zav-seznam" style="text-align:left;"></div>
         <button class="btn" style="background:#333;" onclick="zavadyNactiSeznam()">🔄 OBNOVIT SEZNAM</button>
+        <button class="btn" style="background:#7a1a14;" onclick="zavadySmazHotove()">🗑 SMAZAT VŠECHNA INFO A VYŘEŠENÉ</button>
     </div>
 
     <div id="boss-tab-hod" class="hidden">
@@ -1860,11 +1861,28 @@
                 <div><b>${escapeHtml(z.technik)}</b> <span style="color:#888; font-size:12px;">${escapeHtml(z.cas)}</span> <span style="color:${ZAV_BARVA[z.stav] || '#888'}; font-weight:bold;">${ZAV_IKONA[z.stav] || ''} ${escapeHtml(z.stav)}</span></div>
                 <div style="margin:4px 0;">${z.druh === 'INFO' ? 'ℹ️ ' : '🛠️ '}${escapeHtml(z.text)}</div>
                 ${z.poznamka ? `<div style="color:#9cc9e8; font-size:13px;">💬 ${escapeHtml(z.poznamka)}</div>` : ''}
-                ${z.druh === 'ZÁVADA' ? `<div style="display:flex; gap:6px; margin-top:6px;">
-                    ${z.stav !== 'ŘEŠÍ SE' ? `<button class="btn" style="background:#0277bd; padding:8px; margin:0;" onclick="zavadyNastav(${i},'ŘEŠÍ SE')">🔧 ŘEŠÍ SE</button>` : ''}
-                    ${z.stav !== 'VYŘEŠENO' ? `<button class="btn" style="background:#1a5c27; padding:8px; margin:0;" onclick="zavadyNastav(${i},'VYŘEŠENO')">✅ VYŘEŠENO</button>` : ''}
-                </div>` : ''}</div>`).join('');
+                <div style="display:flex; gap:6px; margin-top:6px;">
+                    ${z.druh === 'ZÁVADA' && z.stav !== 'ŘEŠÍ SE' ? `<button class="btn" style="background:#0277bd; padding:8px; margin:0;" onclick="zavadyNastav(${i},'ŘEŠÍ SE')">🔧 ŘEŠÍ SE</button>` : ''}
+                    ${z.druh === 'ZÁVADA' && z.stav !== 'VYŘEŠENO' ? `<button class="btn" style="background:#1a5c27; padding:8px; margin:0;" onclick="zavadyNastav(${i},'VYŘEŠENO')">✅ VYŘEŠENO</button>` : ''}
+                    <button class="btn" style="background:#444; padding:8px; margin:0; flex:0 0 auto; width:56px;" onclick="zavadySmaz(${i})">🗑</button>
+                </div></div>`).join('');
         } catch (e) { box.innerHTML = '<div style="color:#f66;">Chyba: ' + escapeHtml(chybaText(e)) + '</div>'; }
+    }
+    async function zavadyMazani(telo, otazka) {
+        if (!confirm(otazka)) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ type: 'issue_delete', technician: tech, pin: authPin }, telo)) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK') playOk(); else alert(d.status === 'UNAUTHORIZED' ? 'Server tuto funkci nezná. Nahraj nový Code.gs.' : 'Nepodařilo se smazat (' + d.status + ').');
+        } catch (e) { alert('Chyba: ' + chybaText(e)); }
+        zavadyNactiSeznam(); zavadyOdznak();
+    }
+    function zavadySmaz(i) {
+        const z = zavadySeznamData[i]; if (!z) return;
+        zavadyMazani({ id: z.id }, 'Smazat toto hlášení ze seznamu?' + (z.druh === 'ZÁVADA' && z.stav !== 'VYŘEŠENO' ? '\n\nPOZOR: závada ještě není vyřešená.' : '') + '\n\nTechnik ho pak u sebe neuvidí. Do shrnutí předchozí směny (7:05 a 19:05) se smazané hlášení nedostane.');
+    }
+    function zavadySmazHotove() {
+        zavadyMazani({ rezim: 'HOTOVE' }, 'Smazat všechna INFO a všechny vyřešené závady?\n\nNevyřešené závady zůstanou. Do shrnutí předchozí směny (7:05 a 19:05) se smazaná hlášení nedostanou.');
     }
     async function zavadyNastav(i, stav) {
         const z = zavadySeznamData[i]; if (!z) return;
@@ -2135,6 +2153,8 @@
             if (btn) btn.innerText = '📱 ZAŘÍZENÍ' + (d.cekajici > 0 ? ' (' + d.cekajici + ')' : '');
         } catch (e) {}
     }
+    const zarOtevrene = { OK: false, ZAM: false };   // schválené a zamítnuté telefony jsou po otevření panelu sbalené
+    function zarizeniPrepniSkupinu(st) { zarOtevrene[st] = !zarOtevrene[st]; zarizeniNactiSeznam(); }
     async function zarizeniNactiSeznam() {
         const box = document.getElementById('zar-seznam');
         try {
@@ -2159,10 +2179,15 @@
                     ${z.stav === 'CEKA' ? `<button class="btn" style="background:#7a1a14; padding:8px; margin:0;" onclick="zarizeniRozhodni([${i}],'ZAMITNOUT')">✖ ZAMÍTNOUT</button>` : ''}
                 </div></div>`;
             const skupiny = [['CEKA', '⏳ ČEKAJÍ NA SCHVÁLENÍ'], ['OK', '✅ SCHVÁLENÉ TELEFONY'], ['ZAM', '⛔ ZAMÍTNUTÉ']];
+            const skupinaZobraz = (st, nadpis, polozky) => {
+                const sbalitelna = (st === 'OK' || st === 'ZAM');
+                const otevrena = !sbalitelna || zarOtevrene[st];
+                return '<h4 ' + (sbalitelna ? 'onclick="zarizeniPrepniSkupinu(\'' + st + '\')" ' : '') + 'style="margin:12px 0 6px; color:#ccc; border-bottom:1px solid #444; padding-bottom:4px;' + (sbalitelna ? ' cursor:pointer;' : '') + '">' + (sbalitelna ? (otevrena ? '▼ ' : '▶ ') : '') + nadpis + ' (' + polozky.length + ')' + (sbalitelna && !otevrena ? ' <span style="font-size:12px; color:#888; font-weight:normal;">klepni pro rozbalení</span>' : '') + '</h4>' + (otevrena ? polozky.join('') : '');
+            };
             box.innerHTML = skupiny.map(([st, nadpis]) => {
                 const polozky = zarSeznam.map((z, i) => z.stav === st ? karta(z, i) : '').filter(Boolean);
                 if (!polozky.length) return st === 'OK' ? '<h4 style="margin:12px 0 6px; color:#ccc;">' + nadpis + ' (0)</h4><div style="color:#666; padding:4px;">Zatím žádný schválený telefon.</div>' : '';
-                return '<h4 style="margin:12px 0 6px; color:#ccc; border-bottom:1px solid #444; padding-bottom:4px;">' + nadpis + ' (' + polozky.length + ')</h4>' + polozky.join('');
+                return skupinaZobraz(st, nadpis, polozky);
             }).join('');
         } catch (e) { box.innerHTML = '<div style="color:#f66;">Chyba: ' + escapeHtml(chybaText(e)) + '</div>'; }
     }
