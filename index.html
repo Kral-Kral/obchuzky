@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.46.1 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.49.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -105,6 +105,7 @@
         <button class="btn" id="boss-tab-btn-zar" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zar')">📱 ZAŘÍZENÍ</button>
         <button class="btn" id="boss-tab-btn-osob" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('osob')">💪🏻 POCHVALA / 😤 VÝTKA</button>
         <button class="btn" id="boss-tab-btn-zav" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zav')">🛠️ ZÁVADY</button>
+        <button class="btn" id="boss-tab-btn-hod" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('hod')">📊 HODNOCENÍ</button>
     </div>
 
     <div id="boss-tab-board">
@@ -208,6 +209,12 @@
         <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Hlášené závady. Technik u sebe vidí, co se s jeho závadou děje (a tvoji poznámku).</div>
         <div id="zav-seznam" style="text-align:left;"></div>
         <button class="btn" style="background:#333;" onclick="zavadyNactiSeznam()">🔄 OBNOVIT SEZNAM</button>
+    </div>
+
+    <div id="boss-tab-hod" class="hidden">
+        <div id="hod-info" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;"></div>
+        <div id="hod-seznam" style="text-align:left;"></div>
+        <button class="btn" style="background:#333;" onclick="hodnoceniNactiPrehled()">🔄 OBNOVIT</button>
     </div>
 
     <div id="boss-tab-zar" class="hidden">
@@ -356,6 +363,19 @@
     </div>
 </div>
 
+<div id="profil-ikona" onclick="profilOtevri()" style="display:none; position:fixed; top:calc(env(safe-area-inset-top, 0px) + 4px); left:6px; z-index:3800; width:38px; height:38px; line-height:38px; text-align:center; font-size:24px; border-radius:50%; background:#222; border:2px solid #666; cursor:pointer;">👤</div>
+<div id="profil-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:4100; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">
+    <div style="background:#1e1e1e; border:2px solid #555; border-radius:12px; padding:20px; width:100%; max-width:420px; text-align:center; box-sizing:border-box;">
+        <div id="profil-jmeno" style="color:#aaa; font-size:15px; margin-bottom:6px;"></div>
+        <div id="profil-smajlik" style="font-size:72px; line-height:1.1;">👤</div>
+        <div id="profil-mesic" style="color:#888; font-size:13px; margin:8px 0;"></div>
+        <div id="profil-text" style="color:#fff; font-size:19px; line-height:1.4; margin:10px 0 14px;"></div>
+        <div style="background:#333; border-radius:6px; height:10px; overflow:hidden; margin-bottom:14px;"><div id="profil-pruh" style="height:100%; width:0%; background:#666;"></div></div>
+        <div id="profil-minuly" style="color:#aaa; font-size:14px; line-height:1.4; margin-bottom:14px; padding-top:10px; border-top:1px solid #333;"></div>
+        <div id="profil-testr" style="display:none; margin-bottom:12px; font-size:12px; color:#888;"></div>
+        <button class="btn" style="background:#333; margin:0;" onclick="profilZavri()">ZAVŘÍT</button>
+    </div>
+</div>
 <div id="pocasi-pruh" onclick="pocasiOtevri()" style="display:none; position:fixed; top:calc(env(safe-area-inset-top, 0px) + 4px); right:6px; z-index:3900; background:#ff9800; color:#000; font-weight:bold; font-size:15px; line-height:1; padding:5px 10px; border-radius:16px; box-shadow:0 1px 4px rgba(0,0,0,0.6); cursor:pointer; opacity:0.92;">⚠️</div>
 <div id="pocasi-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.97); z-index:4000; flex-direction:column; padding:20px; box-sizing:border-box; overflow-y:auto;">
     <div id="pocasi-nadpis" style="color:#ff9800; font-weight:bold; font-size:26px; margin-bottom:14px;">⚠️ VÝSTRAHA POČASÍ</div>
@@ -724,6 +744,9 @@
         document.getElementById('boss-tab-zar').classList.toggle('hidden', t !== 'zar');
         document.getElementById('boss-tab-osob').classList.toggle('hidden', t !== 'osob');
         document.getElementById('boss-tab-zav').classList.toggle('hidden', t !== 'zav');
+        document.getElementById('boss-tab-hod').classList.toggle('hidden', t !== 'hod');
+        document.getElementById('boss-tab-btn-hod').style.background = (t === 'hod') ? 'var(--primary)' : '#333';
+        if (t === 'hod') hodnoceniNactiPrehled();
         document.getElementById('boss-tab-btn-osob').style.background = (t === 'osob') ? 'var(--primary)' : '#333';
         document.getElementById('boss-tab-btn-zav').style.background = (t === 'zav') ? 'var(--primary)' : '#333';
         if (t === 'osob') { osobDruhNastav(osobDruh); osobStavNacti(); }
@@ -960,6 +983,7 @@
             document.getElementById('main-nav').classList.remove('hidden');
             if (cinJeTechnolog()) document.getElementById('nav-cin').classList.remove('hidden');
             if (!novaFunkceZakazana()) { document.getElementById('btn-ai').classList.remove('hidden'); mojeZavadySpust(); }
+            profilSpust();
             if (METERS[role]) {
                 document.getElementById('nav-odecty').classList.remove('hidden');
                 odcNactiMinule();
@@ -1861,6 +1885,111 @@
         } catch (e) {}
     }
 
+    // ===== Profil a hodnocení =====
+    // Technik vidí jen text za PŘEDCHOZÍ měsíc jako celek (žádná čísla, žádný seznam, co splnil či nesplnil).
+    const OSLOVENI = { 'Dalibor': 'Dalibore', 'Jiří': 'Jiří', 'Laďa': 'Laďo', 'Lukáš': 'Lukáši', 'Mirek': 'Mirku', 'Vojtěch': 'Vojtěchu', 'Petr': 'Petře',
+        'Martin': 'Martine', 'Jakub': 'Jakube', 'Jan': 'Jane', 'Pavel': 'Pavle', 'Tomáš': 'Tomáši', 'Milan': 'Milane', 'Karel': 'Karle', 'Josef': 'Josefe',
+        'Radek': 'Radku', 'Michal': 'Michale', 'David': 'Davide', 'Marek': 'Marku', 'Zdeněk': 'Zdeňku', 'Ondřej': 'Ondřeji', 'Roman': 'Romane',
+        'Libor': 'Libore', 'Aleš': 'Aleši', 'Jaroslav': 'Jaroslave', 'Luboš': 'Luboši', 'Miroslav': 'Miroslave', 'Ladislav': 'Ladislave', 'Václav': 'Václave',
+        'František': 'Františku', 'Stanislav': 'Stanislave', 'Filip': 'Filipe', 'Daniel': 'Danieli', 'Adam': 'Adame', 'Vít': 'Víte', 'Honza': 'Honzo', 'Pepa': 'Pepo', 'Franta': 'Franto' };
+    function hodOsloveni(jmeno) { const j = String(jmeno || '').trim().split(/\s+/)[0] || ''; return OSLOVENI[j] || j; }
+    const HOD_TEXTY = [
+        [100, 'Výborně, {j}! Plníš všechno na jedničku. Díky.'],
+        [90, 'Dobrá práce, {j}. Držíš se skvěle.'],
+        [80, 'Pěkné, {j}. Je to dobré, malá rezerva se ještě najde.'],
+        [70, 'Dnes to bylo málo, {j}. Dá se to zlepšit, zkus být důslednější.'],
+        [60, '{j}, dost povinností zůstává nesplněných.'],
+        [50, '{j}, je to slabé. Polovinu povinností plníš, polovinu ne.'],
+        [40, '{j}, výkon je pod očekáváním.'],
+        [30, '{j}, tvůj výkon je otřesný. Povinnosti neplníš tak, jak máš.'],
+        [20, '{j}, tvůj výkon je velmi špatný. Neplníš své povinnosti.'],
+        [0, '{j}, výkon je nepřijatelný. Povinnosti neplníš.']
+    ];
+    function hodText(pct, jmeno) {
+        const j = hodOsloveni(jmeno);
+        const t = HOD_TEXTY.find(x => pct >= x[0]) || HOD_TEXTY[HOD_TEXTY.length - 1];
+        return t[1].replace('{j}', j).replace(/^(\s*)([a-zěščřžýáíéúůďťňó])/, (m, a, b) => a + b.toUpperCase());
+    }
+    function hodVzhled(pct) {
+        if (pct === null || pct === undefined) return { ikona: '👤', barva: '#666' };
+        if (pct >= 90) return { ikona: '😄', barva: '#4caf50' };
+        if (pct >= 70) return { ikona: '🙂', barva: '#8bc34a' };
+        if (pct >= 50) return { ikona: '😐', barva: '#ffc107' };
+        if (pct >= 30) return { ikona: '🙁', barva: '#ff9800' };
+        return { ikona: '😡', barva: '#f44336' };
+    }
+    let profilData = null;
+    // Smajlík a pruh se řídí průběžným procentem (běžící směna, jinak poslední dokončená). Text vyhodnocení se ukáže až po skončení směny
+    // a za celý minulý měsíc; během směny jen smajlík.
+    function profilVykresli(pct, popisek, ukazDemo, textSmeny, textMesice) {
+        const v = hodVzhled(pct);
+        document.getElementById('profil-jmeno').textContent = tech;
+        document.getElementById('profil-smajlik').textContent = v.ikona;
+        document.getElementById('profil-mesic').textContent = popisek || '';
+        document.getElementById('profil-text').textContent = textSmeny || '';
+        const pruh = document.getElementById('profil-pruh');
+        pruh.style.width = (pct === null || pct === undefined ? 0 : Math.max(3, pct)) + '%'; pruh.style.background = v.barva;
+        const mn = document.getElementById('profil-minuly');
+        if (textMesice) { mn.style.display = 'block'; mn.textContent = textMesice; } else mn.style.display = 'none';
+        const tb = document.getElementById('profil-testr');
+        if (ukazDemo) {
+            tb.style.display = 'block';
+            tb.innerHTML = 'Zkušební náhled (jen Testr):<br>' + [100, 95, 85, 75, 65, 55, 45, 35, 25, 10].map(p => '<button class="btn" style="display:inline-block; width:auto; margin:3px; padding:6px 10px; background:#333; font-size:13px;" onclick="profilVykresli(' + p + ', \'Ukázka\', true, hodText(' + p + ', tech), \'Minulý měsíc (ukázka): \' + hodText(' + p + ', tech))">' + p + '</button>').join('');
+        } else tb.style.display = 'none';
+    }
+    async function profilNacti() {
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'my_rating', technician: tech, pin: authPin, role: role }) }, 15000);
+            const d = await r.json();
+            if (d.status !== 'OK' || !d.rating) return;
+            profilData = d.rating;
+            const z = d.rating.ziva;
+            const v = hodVzhled(z && z.data ? z.procento : null);
+            const i = document.getElementById('profil-ikona'); i.textContent = v.ikona; i.style.borderColor = v.barva;
+        } catch (e) {}
+    }
+    function profilOtevri() {
+        const d = profilData || {}, z = d.ziva || {}, sm = d.smena || {}, me = d.mesic || {};
+        let popisek = '', text = '', mesicText = '';
+        if (d.bezi) {
+            popisek = 'Právě probíhá: ' + z.nazev + ' (průběžně)';
+            text = 'Vyhodnocení bude po skončení směny.';
+        } else {
+            popisek = sm.data ? ('Vyhodnocení: ' + sm.nazev) : '';
+            text = sm.data ? hodText(sm.procento, tech) : 'Hodnocení zatím není k dispozici.';
+            mesicText = me.data ? ('Minulý měsíc (' + me.nazev + '): ' + hodText(me.procento, tech)) : '';
+        }
+        profilVykresli(z.data ? z.procento : null, popisek, tech === TESTR_JMENO, text, mesicText);
+        document.getElementById('profil-modal').style.display = 'flex';
+        profilNacti();
+    }
+    function profilZavri() { document.getElementById('profil-modal').style.display = 'none'; }
+    function profilSpust() {
+        if (role === 'VEDOUCÍ' || novaFunkceZakazana()) return;
+        document.getElementById('profil-ikona').style.display = 'block';
+        profilNacti();
+        setInterval(profilNacti, 10 * 60 * 1000);
+    }
+    async function hodnoceniNactiPrehled() {
+        const box = document.getElementById('hod-seznam');
+        box.innerHTML = '<div style="color:#888;">Načítám…</div>';
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'rating_overview', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status !== 'OK') { box.innerHTML = '<div style="color:#f66;">' + (d.status === 'UNAUTHORIZED' ? 'Server tuto funkci nezná. Nahraj nový Code.gs.' : 'Chyba: ' + escapeHtml(String(d.status))) + '</div>'; return; }
+            const p = d.prehled;
+            document.getElementById('hod-info').innerHTML = 'Procento splněných povinností: kontroly/obchůzky (včetně činností, které je kryjí) + odečty měřidel. Počítají se směny od ' + escapeHtml(String(d.od)) + '. Technik vidí během směny jen smajlíka (podle průběžného procenta), po skončení směny text vyhodnocení směny a text za minulý měsíc (ten od ' + d.minSmen + ' směn). Žádná čísla.';
+            if (!p.technici.length) { box.innerHTML = '<div style="color:#666; padding:8px;">Zatím nejsou žádné údaje (počítají se směny od ' + escapeHtml(String(d.od)) + ').</div>'; return; }
+            const radek = (nazev, o) => {
+                if (!o || o.procento === null) return '<div style="font-size:13px; color:#666;">' + escapeHtml(nazev) + ': žádné údaje</div>';
+                const v = hodVzhled(o.procento);
+                return '<div style="font-size:14px; margin-top:4px;"><span style="color:#888;">' + escapeHtml(nazev) + ':</span> <b style="color:' + v.barva + ';">' + v.ikona + ' ' + o.procento + ' %</b> <span style="color:#888; font-size:12px;">(' + o.smen + ' směn, kontroly ' + escapeHtml(o.kontroly) + ', odečty ' + escapeHtml(o.odecty) + ')</span></div>';
+            };
+            box.innerHTML = p.technici.map(t => '<div style="background:#111; padding:8px; border-radius:4px; margin-bottom:8px;"><div><b>' + escapeHtml(t.technik) + '</b> <span style="color:#888; font-size:12px;">(' + escapeHtml(t.role) + ')</span></div>'
+                + radek(p.predchoziNazev, t.predchozi) + radek(p.aktualniNazev + ' (zatím)', t.aktualni) + '</div>').join('');
+        } catch (e) { box.innerHTML = '<div style="color:#f66;">Chyba: ' + escapeHtml(chybaText(e)) + '</div>'; }
+    }
+
     // ===== Zeptej se 🧌 =====
     function aiOtevri() { document.getElementById('ai-modal').style.display = 'flex'; }
     function aiZavri() { document.getElementById('ai-modal').style.display = 'none'; }
@@ -1878,9 +2007,46 @@
             return v;
         } catch (e) { return 'tmp' + Date.now().toString(16) + Math.random().toString(16).slice(2, 10); }
     })();
-    const ZAR_INFO = (() => {
-        try { const m = /\(([^)]*)\)/.exec(navigator.userAgent || ''); return (m ? m[1] : (navigator.userAgent || '')).replace(/^Linux; (U; )?/, '').slice(0, 50); } catch (e) { return ''; }
-    })();
+    // Popis telefonu pro vedoucí. iPhone: prohlížeč přesný model neprozradí, proto odhad podle velikosti displeje.
+    // Android: přesný kód modelu (např. SM-S928B), pokud ho prohlížeč vydá.
+    const IPHONE_DISPLEJE = {
+        '320x568': 'iPhone SE (1. gen.)', '375x667': 'iPhone 6/7/8/SE 2/SE 3', '414x736': 'iPhone 6/7/8 Plus',
+        '375x812': 'iPhone X/XS/11 Pro/12 mini/13 mini', '414x896': 'iPhone XR/XS Max/11/11 Pro Max',
+        '390x844': 'iPhone 12/13/14', '428x926': 'iPhone 12/13 Pro Max/14 Plus',
+        '393x852': 'iPhone 14 Pro/15/15 Pro/16', '430x932': 'iPhone 14 Pro Max/15 Plus/15 Pro Max/16 Plus',
+        '402x874': 'iPhone 16 Pro/17/17 Pro', '440x956': 'iPhone 16 Pro Max/17 Pro Max', '420x912': 'iPhone Air'
+    };
+    function zarizeniPopis() {
+        try {
+            const ua = navigator.userAgent || '';
+            const sw = Math.min(screen.width || 0, screen.height || 0), sh = Math.max(screen.width || 0, screen.height || 0);
+            const rozmer = sw + 'x' + sh;
+            if (/iPhone|iPad|iPod/.test(ua)) {
+                const v = /OS (\d+)[_.](\d+)/.exec(ua);
+                const druh = /iPad/.test(ua) ? 'iPad' : (IPHONE_DISPLEJE[rozmer] || 'iPhone');
+                return (druh + ' · iOS ' + (v ? v[1] + '.' + v[2] : '?') + ' · ' + sw + '×' + sh).slice(0, 80);
+            }
+            const a = /Android ([\d.]+)/.exec(ua);
+            if (a) {
+                let model = '';
+                const m = /Android [\d.]+; ([^;)]+)/.exec(ua);
+                if (m && m[1].trim().length > 1) model = m[1].trim();
+                return ('Android ' + a[1] + (model ? ' · ' + model : '') + ' · ' + sw + '×' + sh).slice(0, 80);
+            }
+            const m2 = /\(([^)]*)\)/.exec(ua);
+            return ((m2 ? m2[1] : ua) + ' · ' + sw + '×' + sh).slice(0, 80);
+        } catch (e) { return ''; }
+    }
+    let ZAR_INFO = zarizeniPopis();
+    // Chrome na Androidu přesný model vydá jen na vyžádání (asynchronně); doplní se do dalších požadavků.
+    try {
+        if (/Android/.test(navigator.userAgent || '') && navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+            navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']).then(v => {
+                const sw = Math.min(screen.width || 0, screen.height || 0), sh = Math.max(screen.width || 0, screen.height || 0);
+                if (v && v.model) ZAR_INFO = ('Android ' + String(v.platformVersion || '').replace(/^(\d+(\.\d+)?).*/, '$1') + ' · ' + v.model + ' · ' + sw + '×' + sh).slice(0, 80);
+            }).catch(() => {});
+        }
+    } catch (e) {}
     (function () {
         const puvodni = window.fetch.bind(window);
         window.fetch = function (u, o) {
@@ -1929,15 +2095,23 @@
                 : (d.rezim === 'SLEDOVAT' ? '<b style="color:#ff9800;">Režim: SLEDOVÁNÍ</b> - telefony se jen zapisují, nikoho to neblokuje.' : '<b>Režim: VYPNUTO</b>'))
                 + '<br>Schválení platí ' + (d.platnost === 'NAVZDY' ? 'dokud ho nezrušíš.' : 'do konce směny (+20 min na předávání).');
             if (!zarSeznam.length) { box.innerHTML = '<div style="color:#666; padding:8px;">Zatím žádné telefony (zobrazují se ty, které byly aktivní v poslední době).</div>'; return; }
-            const barva = { CEKA: '#ff9800', ZAM: '#d32f2f', OK: '#4caf50' }, text = { CEKA: '⏳ čeká', ZAM: '⛔ zamítnuto', OK: '✅ schváleno' };
-            box.innerHTML = zarSeznam.map((z, i) => `<div style="background:#111; padding:8px; border-radius:4px; margin-bottom:8px; border-left:4px solid ${barva[z.stav]};">
+            const barva = { CEKA: '#ff9800', ZAM: '#d32f2f', OK: '#4caf50' }, text = { CEKA: '⏳ čeká na schválení', ZAM: '⛔ zamítnuto', OK: '✅ schváleno' };
+            const karta = (z, i) => `<div style="background:#111; padding:8px; border-radius:4px; margin-bottom:8px; border-left:4px solid ${barva[z.stav]};">
                 <div><b>${escapeHtml(z.technik)}</b> <span style="color:#888; font-size:12px;">(${escapeHtml(z.role)})</span></div>
-                <div style="font-size:12px; color:#888;">${escapeHtml(z.telefon || 'telefon')} …${escapeHtml(z.konec)} | naposledy ${escapeHtml(z.posledni)}${z.rozhodl ? ' | ' + escapeHtml(z.rozhodl) : ''}</div>
+                <div style="font-size:14px; margin:2px 0;">📱 ${escapeHtml(z.telefon || 'neznámý telefon')}</div>
+                <div style="font-size:12px; color:#888;">ID …${escapeHtml(z.konec)} | naposledy ${escapeHtml(z.posledni)}${z.rozhodl ? ' | ' + escapeHtml(z.rozhodl) : ''}</div>
                 <div style="margin:4px 0; color:${barva[z.stav]}; font-weight:bold;">${text[z.stav]}</div>
                 <div style="display:flex; gap:6px;">
                     ${z.stav !== 'OK' ? `<button class="btn" style="background:#1a5c27; padding:8px; margin:0;" onclick="zarizeniRozhodni([${i}],'SCHVALIT')">✅ SCHVÁLIT</button>` : ''}
-                    ${z.stav !== 'ZAM' ? `<button class="btn" style="background:#7a1a14; padding:8px; margin:0;" onclick="zarizeniRozhodni([${i}],'ZAMITNOUT')">✖ ZAMÍTNOUT</button>` : ''}
-                </div></div>`).join('');
+                    ${z.stav === 'OK' ? `<button class="btn" style="background:#7a1a14; padding:8px; margin:0;" onclick="if(confirm('Odebrat schválení tomuto telefonu?')) zarizeniRozhodni([${i}],'ZAMITNOUT')">✖ ODEBRAT SCHVÁLENÍ</button>` : ''}
+                    ${z.stav === 'CEKA' ? `<button class="btn" style="background:#7a1a14; padding:8px; margin:0;" onclick="zarizeniRozhodni([${i}],'ZAMITNOUT')">✖ ZAMÍTNOUT</button>` : ''}
+                </div></div>`;
+            const skupiny = [['CEKA', '⏳ ČEKAJÍ NA SCHVÁLENÍ'], ['OK', '✅ SCHVÁLENÉ TELEFONY'], ['ZAM', '⛔ ZAMÍTNUTÉ']];
+            box.innerHTML = skupiny.map(([st, nadpis]) => {
+                const polozky = zarSeznam.map((z, i) => z.stav === st ? karta(z, i) : '').filter(Boolean);
+                if (!polozky.length) return st === 'OK' ? '<h4 style="margin:12px 0 6px; color:#ccc;">' + nadpis + ' (0)</h4><div style="color:#666; padding:4px;">Zatím žádný schválený telefon.</div>' : '';
+                return '<h4 style="margin:12px 0 6px; color:#ccc; border-bottom:1px solid #444; padding-bottom:4px;">' + nadpis + ' (' + polozky.length + ')</h4>' + polozky.join('');
+            }).join('');
         } catch (e) { box.innerHTML = '<div style="color:#f66;">Chyba: ' + escapeHtml(chybaText(e)) + '</div>'; }
     }
     async function zarizeniRozhodni(indexy, rozhodnuti) {
