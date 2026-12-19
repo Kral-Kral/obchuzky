@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.50.3 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.51.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -1097,7 +1097,7 @@
             const sel = document.getElementById('vyk-jmeno');
             const predtim = vykonavatel ? vykonavatel.name : tech;
             // Nabídka je celý seznam jmen z přihlašovací obrazovky; kdokoli si musí zadat vlastní PIN.
-            sel.innerHTML = '<option value="">-- VYBER JMÉNO --</option>' + document.getElementById('tech-select').innerHTML.replace('<option value="">-- VYBER JMÉNO --</option>', '').replace(/<option value="Testr"[^>]*>.*?<\/option>/, '');
+            sel.innerHTML = '<option value="">-- VYBER JMÉNO --</option>' + document.getElementById('tech-select').innerHTML.replace('<option value="">-- VYBER JMÉNO --</option>', '').replace(/<option value="Testr"[^>]*>.*?<\/option>/, m => testrOdemcen ? m : '');
             sel.value = predtim || '';
             document.getElementById('vyk-pin').value = '';
             document.getElementById('vyk-chyba').innerText = '';
@@ -1169,7 +1169,7 @@
     }
     // Přihlášená Údržba bez potvrzeného seznamu (např. po obnovení přihlášení): okno bez možnosti přeskočit.
     async function rosterZajisti() {
-        if (role !== 'Údržba' || rosterBusy) return;
+        if (role !== 'Údržba' || rosterBusy || tech === TESTR_JMENO) return;   // Testr seznam na směně nepotřebuje
         if (document.getElementById('roster-modal').style.display === 'flex') return;
         if (rosterMaPotvrzeno()) return;
         if (navigator.onLine) {
@@ -1198,7 +1198,7 @@
         const stare = [];
         if (!prvni) { box.querySelectorAll('.roster-radek').forEach(r => stare.push({ j: r.querySelector('select').value, ok: r.dataset.ok === '1', pin: r.dataset.pin || '' })); }
         // Do výběru patří všichni kromě vedení.
-        const moznosti = document.getElementById('tech-select').innerHTML.replace(/<optgroup label="VEDENÍ">.*?<\/optgroup>/s, '').replace(/<option value="Testr"[^>]*>.*?<\/option>/, '');
+        const moznosti = document.getElementById('tech-select').innerHTML.replace(/<optgroup label="VEDENÍ">.*?<\/optgroup>/s, '').replace(/<option value="Testr"[^>]*>.*?<\/option>/, m => testrOdemcen ? m : '');
         let html = '';
         for (let i = 0; i < pocet; i++) {
             html += '<div class="roster-radek" style="margin-bottom:12px;"><select style="font-size:16px; padding:10px; margin-bottom:6px;">' + moznosti + '</select>' +
@@ -2185,11 +2185,13 @@
     // ===== Testovací účet: není v seznamu, objeví se po 5 klepnutích na řádek "VERZE" (do 4 sekund) =====
     const TESTR_JMENO = 'Testr';
     let testrKlepy = [];
+    let testrOdemcen = false;   // po 5 klepnutích: Testr se nabízí i v seznamu lidí Údržby (přihlášení a výběr, kdo skenuje)
     function testrKlepnuti() {
         const n = Date.now();
         testrKlepy = testrKlepy.filter(t => n - t < 4000); testrKlepy.push(n);
         if (testrKlepy.length < 5) return;
         testrKlepy = [];
+        testrOdemcen = true;
         const sel = document.getElementById('tech-select');
         if (!sel.querySelector('option[value="' + TESTR_JMENO + '"]')) {
             const o = document.createElement('option'); o.value = TESTR_JMENO; o.textContent = TESTR_JMENO;
