@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.50.2 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.50.3 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -1601,6 +1601,7 @@
     }
     function preklVyberZnovu() {
         preklVyber = null; preklTah = null;
+        try { const o = document.getElementById('prekl-vysledek'); o.innerText = ''; o.style.display = 'none'; } catch (e) {}
         preklNastavZamek(false);
         preklVykresliVyber();
     }
@@ -1684,7 +1685,19 @@
         const pismen = (t) => (String(t).match(/\p{L}/gu) || []).length;
         const radky = (data && data.lines) || [];
         if (!radky.length) return String((data && data.text) || '');
-        let keep = radky.filter(l => l.confidence >= 45 && pismen(l.text) >= 2);
+        // Odpad z rozříznutých řádků na okraji výběru ("a“ A RM : th PEA KAMK"): moc krátkých útržků nebo málo písmen v řádku.
+        const smysluplny = (t) => {
+            const s = String(t).trim(), slova = s.split(/\s+/).filter(Boolean);
+            const bezMezer = s.replace(/\s/g, '').length || 1;
+            if (pismen(s) / bezMezer < 0.4) return false;
+            if (slova.length >= 4) {
+                const kratke = slova.filter(w => pismen(w) <= 2).length;
+                if (kratke / slova.length > 0.6) return false;
+            }
+            return true;
+        };
+        let keep = radky.filter(l => l.confidence >= 45 && pismen(l.text) >= 2 && smysluplny(l.text));
+        if (!keep.length) keep = radky.filter(l => l.confidence >= 45 && pismen(l.text) >= 2);
         if (!keep.length) keep = radky.filter(l => pismen(l.text) >= 2);
         return keep.map(l => String(l.text).trim()).filter(Boolean).join('\n');
     }
@@ -1720,7 +1733,10 @@
             const r = await w.recognize(preklPripravVyrez(preklObraz, sx, sy, sw, sh));
             const txt = preklVycistiRadky(r && r.data).replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
             if (!txt) { preklStav('Nepodařilo se najít text. Označ menší část, vyfoť blíž a rovně, nebo text napiš.'); return; }
-            document.getElementById('prekl-zdroj').value = txt;
+            const pole = document.getElementById('prekl-zdroj');
+            pole.value = txt;
+            pole.style.height = 'auto'; pole.style.height = Math.min(pole.scrollHeight + 6, Math.round(window.innerHeight * 0.6)) + 'px';   // celý rozpoznaný text je vidět
+            const stary = document.getElementById('prekl-vysledek'); if (stary) { stary.innerText = ''; stary.style.display = 'none'; }   // starý překlad k novému textu nepatří
             preklStav('Text rozpoznán. Zkontroluj ho (případně oprav) a stiskni PŘELOŽIT.');
         } catch (e) { preklStav('Rozpoznání textu se nepovedlo: ' + chybaText(e) + '. Zkus to znovu, nebo text napiš.'); }
     }
