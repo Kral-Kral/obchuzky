@@ -27,6 +27,8 @@
         #flash-ok, #flash-error { position: fixed; top:0; left:0; width:100%; height:100%; display:none; justify-content:center; align-items:center; z-index:10000; }
         #flash-ok { background: var(--success); } #flash-error { background: var(--danger); }
         .btn { border: none; font-weight: bold; width: 100%; padding: 18px; font-size: 17px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; color: white; cursor: pointer; border-radius: 4px; }
+        @keyframes cin-blink { 0% { opacity: 1; } 50% { opacity: 0.35; } 100% { opacity: 1; } }
+        .cin-blink { animation: cin-blink 0.9s infinite; }
         .btn-hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
         .hold-progress { position: absolute; left: 0; top: 0; height: 100%; width: 0%; background: rgba(255,255,255,0.4); z-index: 1; }
         .slider-container { position: relative; width: 100%; height: 55px; border-radius: 30px; border: 2px solid var(--danger); background: #200; overflow: hidden; margin-top: 8px; user-select: none; }
@@ -75,7 +77,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.32.0 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.33.1 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -142,6 +144,14 @@
     <button id="odc-banner" class="btn hidden" style="background:#8a6d00; border:2px solid var(--warning);" onclick="showTab('odecty')">📟 Dnešní odečty ještě nejsou zapsané – klepni zde</button>
     <button id="btn-roster" class="btn hidden" style="background:#3a3a6a;" onclick="rosterOtevri()">👥 KDO JE DNES NA SMĚNĚ</button>
     <button id="btn-refresh" class="btn" style="background:#1a4a4a;" onclick="manualRefresh()">🔄 AKTUALIZOVAT</button>
+    <div id="cinnosti-card" class="card hidden" style="border:2px solid #4a7a9a;">
+        <h4 style="margin:0 0 8px; color:#9cc9e8;">⚡ RYCHLÉ ČINNOSTI (drž 3 s)</h4>
+        <div id="cinnosti-aktivni"></div>
+        <button id="cin-btn-PRANI" class="btn btn-hold" style="background:#1d5a7a;" ontouchstart="startHold(event, 'CIN_PRANI', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'CIN_PRANI', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress"></div>🧼 PRANÍ FILTRŮ</button>
+        <button id="cin-btn-CHLORSOK" class="btn btn-hold" style="background:#1d5a7a;" ontouchstart="startHold(event, 'CIN_CHLORSOK', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'CIN_CHLORSOK', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress"></div>💧 CHLORŠOK</button>
+        <button id="cin-btn-VLASAKY" class="btn btn-hold" style="background:#1d5a7a;" ontouchstart="startHold(event, 'CIN_VLASAKY', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'CIN_VLASAKY', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress"></div>🧹 VLASÁKY</button>
+        <button id="cin-btn-SEPARATOR" class="btn btn-hold hidden" style="background:#7a4a1d;" ontouchstart="startHold(event, 'CIN_SEPARATOR', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'CIN_SEPARATOR', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress"></div>⚙️ SEPARÁTOR</button>
+    </div>
     <button id="task-bubble" class="hidden" onclick="showPendingTask()" style="position:fixed; bottom:80px; right:16px; width:62px; height:62px; border-radius:50%; background:var(--warning); color:#000; border:3px solid #fff; font-size:26px; z-index:1001; box-shadow:0 2px 10px rgba(0,0,0,0.6); cursor:pointer;">📋</button>
     <div id="task-box" class="card" style="display:none; border:5px solid var(--warning);">
         <div style="font-weight: bold; color: var(--warning); margin-bottom: 5px;">⚠️ POZOR - NOVÝ ÚKOL ⚠️</div>
@@ -266,6 +276,17 @@
     <div id="roster-rows"></div>
     <div id="roster-chyba" style="color:#ff5252; font-size:14px; min-height:20px; margin:8px 0;"></div>
     <button class="btn" id="roster-zpet" style="background:#444; margin-top:12px; display:none;" onclick="rosterZpet()">ZPĚT NA PŘIHLÁŠENÍ</button>
+</div>
+ 
+<div id="cinnosti-pruh" style="display:none; position:fixed; left:8px; right:8px; bottom:76px; z-index:3300; pointer-events:none; font-size:14px; font-weight:bold; text-align:center;"></div>
+<div id="prani-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.96); z-index:3550; flex-direction:column; padding:20px; box-sizing:border-box; overflow-y:auto;">
+    <div style="color:#fff; font-weight:bold; font-size:22px; margin-bottom:10px;">🧼 PRANÍ FILTRŮ</div>
+    <div id="prani-filtry" style="margin-bottom:10px;"></div>
+    <div style="color:#ccc; font-size:15px; margin-bottom:4px;">Doba praní (minuty)</div>
+    <select id="prani-doba" style="font-size:18px; padding:10px; margin-bottom:10px;"></select>
+    <div id="prani-chyba" style="color:#ff5252; font-size:14px; min-height:20px; margin-bottom:8px;"></div>
+    <button class="btn" style="background:#1d5a7a;" onclick="praniPotvrd()">SPUSTIT PRANÍ</button>
+    <button class="btn" style="background:#444; margin-top:12px;" onclick="praniZavri()">ZRUŠIT</button>
 </div>
  
 <div id="vyk-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.94); z-index:3500; flex-direction:column; justify-content:center; padding:20px; box-sizing:border-box;">
@@ -732,6 +753,7 @@
     function completeLogin() {
         document.getElementById('login-card').classList.add('hidden');
         pocasiSpust();
+        cinnostiSpust();
  
         if (role === "VEDOUCÍ") {
             const grid = document.getElementById('tech-checkboxes');
@@ -1189,6 +1211,183 @@
         setInterval(pocasiZkontroluj, 60000);
     }
  
+    // ---------- RYCHLÉ ČINNOSTI TECHNOLOGŮ (Praní filtrů, Chloršok, Vlasáky, Separátor) ----------
+    const CIN_ROLE = ['Technolog hl. strojovna', 'Technolog Wellness', 'Technolog Nový areál'];
+    const CIN_NAZVY = { PRANI: 'Praní filtrů', CHLORSOK: 'Chloršok', VLASAKY: 'Vlasáky', SEPARATOR: 'Separátor' };
+    const CIN_FILTRY = { 'F-RELAX': ['F1', 'F2', 'F3', 'F4', 'F5', 'F6'], 'F-RAMPA/KRÁTER': ['F1', 'F2'], 'F-TOBOGÁNY': ['F1', 'F2'] };
+    const CIN_RELAX_MAX_MIN = 15, CIN_RELAX_MAX_FILTRU = 3;
+    let cinAktivni = [], cinOffset = 0, cinSpusteno = false, cinBusy = false;
+    function cinJeTechnolog() { return CIN_ROLE.indexOf(role) !== -1; }
+    function cinSkupina(r) { return r === 'Technolog Nový areál' ? 'NOVY' : 'VELKA'; }
+    function cinNyni() { return Date.now() + cinOffset; }
+    function cinMmss(ms) { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+    function cinHhmm(ms) { const d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+    function cinPrijmi(d) {
+        if (!d) return;
+        if (d.ted) cinOffset = d.ted - Date.now();
+        if (Array.isArray(d.aktivni)) cinAktivni = d.aktivni;
+        cinVykresli();
+    }
+    async function cinPost(obj) {
+        const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ technician: tech, pin: authPin, role: role }, obj)) }, 20000);
+        return await r.json();
+    }
+    async function cinnostiNacti() {
+        if (!cinJeTechnolog() || !navigator.onLine) return;
+        try {
+            // nejdřív dodatečně odeslat ukončení, které se nepovedlo bez internetu
+            let cekajici = [];
+            try { cekajici = JSON.parse(localStorage.getItem('aqm_cin_end') || '[]'); } catch (e) { cekajici = []; }
+            const zbyva = [];
+            for (const polozka of cekajici) {
+                const p = (typeof polozka === 'string') ? { id: polozka, cas: 0 } : polozka;
+                try { const d = await cinPost({ type: 'activity_end', id: p.id, cas: p.cas }); if (d.status !== 'OK') zbyva.push(p); } catch (e) { zbyva.push(p); }
+            }
+            try { localStorage.setItem('aqm_cin_end', JSON.stringify(zbyva)); } catch (e) {}
+            const d = await cinPost({ type: 'activity_list' });
+            if (d.status === 'OK') cinPrijmi(d);
+        } catch (e) {}
+    }
+    function cinMoje() { return cinAktivni.filter(a => a.role === role); }
+    function cinSeparatorVSkupine() { return cinAktivni.filter(a => a.typ === 'SEPARATOR' && cinSkupina(a.role) === cinSkupina(role)); }
+    function cinVykresli() {
+        const karta = document.getElementById('cinnosti-card');
+        if (!cinJeTechnolog()) { karta.classList.add('hidden'); document.getElementById('cinnosti-pruh').style.display = 'none'; return; }
+        karta.classList.remove('hidden');
+        document.getElementById('cin-btn-SEPARATOR').classList.toggle('hidden', role === 'Technolog Wellness');
+        const box = document.getElementById('cinnosti-aktivni');
+        const moje = cinMoje();
+        box.innerHTML = moje.map(a => {
+            const nazev = CIN_NAZVY[a.typ] + (a.detail ? ' (' + a.detail + ')' : '');
+            const relax = /F-RELAX/.test(a.detail || '');
+            return '<div style="border:1px solid #4a7a9a; border-radius:8px; padding:8px; margin-bottom:8px; text-align:left;">' +
+                '<div style="color:#fff; font-weight:bold;">' + escapeHtml(nazev) + '</div>' +
+                '<div id="cin-cas-' + escapeHtml(a.id) + '" style="color:#9cc9e8; font-size:14px;"></div>' +
+                '<button class="btn btn-hold" style="background:#7a1a14; margin:6px 0 0; padding:10px;" ontouchstart="startHold(event, \'CIN_END:' + escapeHtml(a.id) + '\', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, \'CIN_END:' + escapeHtml(a.id) + '\', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress"></div>⏹ UKONČIT (drž 3 s)</button>' +
+                ((a.typ === 'PRANI' && !relax) ? '<button class="btn" style="background:#1d5a7a; margin:6px 0 0; padding:10px;" onclick="cinnostiAkce(\'CIN_EXT:' + escapeHtml(a.id) + '\')">➕ PRODLOUŽIT O 10 MIN</button>' : '') +
+                '</div>';
+        }).join('');
+        cinVykresliCas();
+    }
+    // Krátká blikající zpráva dole (nic neblokuje) + upozornění na separátor ve své skupině strojoven.
+    function cinVykresliCas() {
+        if (!cinJeTechnolog()) return;
+        const ted = cinNyni(), radky = [];
+        cinMoje().forEach(a => {
+            const nazev = CIN_NAZVY[a.typ] + (a.detail ? ' (' + a.detail + ')' : '');
+            let text, vyprselo = false;
+            if (a.typ === 'PRANI' && a.planKonec) {
+                const zbyva = a.planKonec - ted;
+                if (zbyva > 0) text = nazev + ': zbývá ' + cinMmss(zbyva);
+                else { text = nazev + ': ČAS VYPRŠEL – ukonči nebo prodluž'; vyprselo = true; }
+            } else {
+                text = nazev + ' běží od ' + cinHhmm(a.start);
+                if (ted - a.start >= 60 * 60000) { text += ' – ukonči, pokud skončila'; vyprselo = true; }
+            }
+            const el = document.getElementById('cin-cas-' + a.id);
+            if (el) el.innerText = text;
+            radky.push('<div class="cin-blink" style="background:' + (vyprselo ? '#b71c1c' : '#1d5a7a') + '; color:#fff; border-radius:8px; padding:6px 10px; margin-top:4px;">⏱ ' + escapeHtml(text) + '</div>');
+        });
+        cinSeparatorVSkupine().filter(a => a.role !== role).forEach(a => {
+            radky.push('<div class="cin-blink" style="background:#d50000; color:#fff; border-radius:8px; padding:8px 10px; margin-top:4px; font-size:16px;">⚠️ PROBÍHÁ ČIŠTĚNÍ SEPARÁTORU – NEPRÁT FILTRY!!</div>');
+        });
+        const pruh = document.getElementById('cinnosti-pruh');
+        pruh.innerHTML = radky.join('');
+        pruh.style.display = radky.length ? 'block' : 'none';
+    }
+    function cinnostiSpust() {
+        if (cinSpusteno || !cinJeTechnolog()) return;
+        cinSpusteno = true;
+        cinVykresli();
+        setTimeout(cinnostiNacti, 1500);
+        setInterval(cinnostiNacti, 20000);
+        setInterval(cinVykresliCas, 1000);
+    }
+    async function cinnostiAkce(v) {
+        if (!cinJeTechnolog() || cinBusy) return;
+        if (v.indexOf('CIN_END:') === 0) return cinUkonci(v.substring(8));
+        if (v.indexOf('CIN_EXT:') === 0) return cinProdluz(v.substring(8));
+        const typ = v.substring(4);
+        if (!CIN_NAZVY[typ]) return;
+        if (!navigator.onLine) { alert('Bez internetu se činnost nedá spustit: aplikace nemůže ověřit, co právě běží jinde.'); return; }
+        if (typ === 'PRANI') { await cinnostiNacti(); const sep = cinSeparatorVSkupine(); if (sep.length) { alert('POZOR!! TYTO ČINNOSTI SE NESMÍ PROVÁDĚT SOUČASNĚ.\nPrávě běží: Separátor (' + sep[0].role + ', ' + sep[0].technik + ').'); return; } praniOtevri(); return; }
+        await cinSpustServer(typ, [], 0);
+    }
+    async function cinSpustServer(typ, filtry, minut) {
+        cinBusy = true;
+        try {
+            const d = await cinPost({ type: 'activity_start', aktivita: typ, filtry: filtry, minut: minut });
+            if (d.status === 'OK') { try { playOk(); } catch (e) {} cinPrijmi(d); return true; }
+            alert(d.message || ('Činnost se nespustila (' + d.status + ').'));
+            try { playErr(); } catch (e) {}
+            await cinnostiNacti();
+        } catch (e) { alert('Činnost se nespustila (chyba spojení). Zkus to znovu.'); }
+        finally { cinBusy = false; }
+        return false;
+    }
+    async function cinUkonci(id) {
+        if (!navigator.onLine) { cinUkonciPozdeji(id); return; }
+        cinBusy = true;
+        try {
+            const d = await cinPost({ type: 'activity_end', id: id });
+            if (d.status === 'OK') { try { playOk(); } catch (e) {} cinPrijmi(d); }
+            else alert(d.message || 'Ukončení se nepovedlo.');
+        } catch (e) { cinUkonciPozdeji(id); }
+        finally { cinBusy = false; }
+    }
+    function cinUkonciPozdeji(id) {
+        let c = []; try { c = JSON.parse(localStorage.getItem('aqm_cin_end') || '[]'); } catch (e) { c = []; }
+        if (!c.some(x => (x.id || x) === id)) c.push({ id: id, cas: cinNyni() });   // skutečný čas ukončení, ať se do obchůzek zapíše správně
+        try { localStorage.setItem('aqm_cin_end', JSON.stringify(c)); } catch (e) {}
+        cinAktivni = cinAktivni.filter(a => a.id !== id);
+        cinVykresli();
+        alert('Bez spojení: ukončení se odešle, jakmile bude internet. Do té doby může chodit připomínka.');
+    }
+    async function cinProdluz(id) {
+        if (!navigator.onLine) { alert('Bez internetu se praní nedá prodloužit.'); return; }
+        cinBusy = true;
+        try {
+            const d = await cinPost({ type: 'activity_extend', id: id });
+            if (d.status === 'OK') { try { playOk(); } catch (e) {} cinPrijmi(d); }
+            else alert(d.message || 'Prodloužení se nepovedlo.');
+        } catch (e) { alert('Prodloužení se nepovedlo (chyba spojení).'); }
+        finally { cinBusy = false; }
+    }
+    // Okno praní filtrů: výběr filtrů (jen hl. strojovna) a doby 5–30 minut (F-RELAX nejvýš 15 minut a 3 filtry).
+    function praniOtevri() {
+        const box = document.getElementById('prani-filtry');
+        if (role === 'Technolog hl. strojovna') {
+            box.innerHTML = Object.keys(CIN_FILTRY).map(sk => '<div style="color:#9cc9e8; font-weight:bold; margin:10px 0 4px;">' + escapeHtml(sk) + (sk === 'F-RELAX' ? ' (nejvýš 3 filtry a 15 min)' : '') + '</div>' +
+                '<div style="display:flex; flex-wrap:wrap; gap:8px;">' + CIN_FILTRY[sk].map(f => '<label style="display:flex; align-items:center; gap:6px; background:#222; border-radius:8px; padding:10px 14px; color:#fff; font-size:18px;"><input type="checkbox" class="prani-f" value="' + escapeHtml(sk + ' ' + f) + '" onchange="praniPrepocti()" style="width:22px; height:22px;">' + escapeHtml(f) + '</label>').join('') + '</div>').join('');
+        } else box.innerHTML = '<div style="color:#aaa; font-size:14px;">Zvol jen dobu praní.</div>';
+        document.getElementById('prani-chyba').innerText = '';
+        praniPrepocti();
+        document.getElementById('prani-modal').style.display = 'flex';
+    }
+    function praniVybrane() { return Array.from(document.querySelectorAll('#prani-filtry .prani-f:checked')).map(x => x.value); }
+    function praniPrepocti() {
+        const vyb = praniVybrane();
+        const relax = vyb.filter(x => x.indexOf('F-RELAX') === 0).length;
+        document.querySelectorAll('#prani-filtry .prani-f').forEach(x => { x.disabled = (x.value.indexOf('F-RELAX') === 0 && !x.checked && relax >= CIN_RELAX_MAX_FILTRU); });
+        const max = relax > 0 ? CIN_RELAX_MAX_MIN : 30;
+        const sel = document.getElementById('prani-doba'), puvodni = parseInt(sel.value) || 10;
+        let html = '';
+        for (let m = 5; m <= max; m += 5) html += '<option value="' + m + '">' + m + ' minut</option>';
+        sel.innerHTML = html;
+        sel.value = String(Math.min(puvodni, max));
+    }
+    function praniZavri() { document.getElementById('prani-modal').style.display = 'none'; }
+    async function praniPotvrd() {
+        const chyba = document.getElementById('prani-chyba');
+        const vyb = praniVybrane(), minut = parseInt(document.getElementById('prani-doba').value);
+        if (role === 'Technolog hl. strojovna' && !vyb.length) { chyba.innerText = 'Vyber aspoň jeden filtr.'; return; }
+        if (!navigator.onLine) { chyba.innerText = 'Bez internetu to nejde spustit.'; return; }
+        chyba.innerText = '';
+        const ok = await cinSpustServer('PRANI', vyb, minut);
+        if (ok) praniZavri();
+        else { chyba.innerText = 'Praní se nespustilo, viz hláška.'; }
+    }
+ 
     async function addToQueue(type, code, msg = "", endTime = null, locationOverride = null, kdo = null) {
         const ts = new Date().getTime();
         const loc = locationOverride || await getFreshLocation();
@@ -1433,6 +1632,7 @@
                 else if(v==='NELZE') { document.getElementById('nelze-setup').style.display = 'block'; }
                 else if(v==='CLEAR_LOC') { clearLocationHistory(); }
                 else if(v==='VYPADEK_EL') { odesliVypadekEl(); }
+                else if(typeof v === 'string' && v.indexOf('CIN_') === 0) { cinnostiAkce(v); }
                 else {addToQueue('task_response',v,v);document.getElementById('task-box').style.display='none';stopAlarm();pendingTaskObj=null;updateTaskBubble();} 
                 stopHold(); 
             } 
