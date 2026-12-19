@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.45.2 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.46.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -3530,6 +3530,22 @@
 
     // ===== PŘEHLED SPOTŘEB (vedoucí) =====
     let metersData = [];
+    let meterSkupiny = [];
+    let meterVybrana = 0;
+    function meterVyber(i) { meterVybrana = i; meterVykresli(); }
+    function meterVykresli() {
+        const list = document.getElementById('meters-list');
+        document.getElementById('meters-detail').style.display = 'none';
+        let h = '<div style="display:flex; gap:6px; margin:12px 0 10px;">';
+        meterSkupiny.forEach((s, i) => {
+            const aktivni = (i === meterVybrana);
+            h += '<button class="btn" onclick="meterVyber(' + i + ')" style="flex:1; margin:0; padding:10px 4px; font-size:14px; background:' + (aktivni ? '#0a84ff' : '#333') + ';">' + s.nadpis +
+                 '<br><span style="font-size:11px; font-weight:normal;">' + s.pocet + ' měřidel' + (s.varovani ? ' · <span style="color:' + (aktivni ? '#fff' : 'var(--warning)') + ';">⚠️ ' + s.varovani + '</span>' : '') + '</span></button>';
+        });
+        h += '</div>';
+        h += meterSkupiny.length ? meterSkupiny[meterVybrana].html : '';
+        list.innerHTML = h;
+    }
     function fmtCisloSp(n) {
         if (n === null || n === undefined) return '–';
         const t = String(Math.round(n * 1000) / 1000).split('.');
@@ -3570,15 +3586,14 @@
             const skupiny = SKUPINY_ODC.map(s => ({ nadpis: s.nadpis, polozky: razeno.filter(o => o.m.role === s.klic) }));
             const ostatni = razeno.filter(o => zname.indexOf(o.m.role) === -1);
             if (ostatni.length) skupiny.push({ nadpis: '📋 OSTATNÍ', polozky: ostatni });
-            let html = '';
-            skupiny.forEach(s => {
-                if (!s.polozky.length) return;
-                const varovani = s.polozky.filter(o => vaha(o.m) > 0).length;
-                html += '<h4 style="margin:14px 0 6px; text-align:left; color:#ccc; border-bottom:1px solid #444; padding-bottom:4px;">' + s.nadpis +
-                    ' <span style="font-size:12px; color:#888; font-weight:normal;">(' + s.polozky.length + ' měřidel' + (varovani ? ', <span style="color:var(--warning);">⚠️ ' + varovani + '</span>' : '') + ')</span></h4>';
-                html += s.polozky.map(kartaHtml).join('');
-            });
-            list.innerHTML = html;
+            meterSkupiny = skupiny.filter(s => s.polozky.length).map(s => ({
+                nadpis: s.nadpis,
+                pocet: s.polozky.length,
+                varovani: s.polozky.filter(o => vaha(o.m) > 0).length,
+                html: s.polozky.map(kartaHtml).join('')
+            }));
+            if (meterVybrana >= meterSkupiny.length || meterVybrana < 0) meterVybrana = 0;
+            meterVykresli();
         } catch (e) { list.innerHTML = '<div style="color:var(--danger);">Chyba spojení.</div>'; }
     }
     function showMeterDetail(i) {
