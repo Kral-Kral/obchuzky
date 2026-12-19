@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.50.1 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.50.2 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -158,10 +158,11 @@
         <input type="file" id="prekl-foto" accept="image/*" capture="environment" style="display:none;" onchange="preklFoto(this)">
         <button class="btn" style="background:#1d5a7a;" onclick="document.getElementById('prekl-foto').click()">📷 VYFOTIT TEXT</button>
         <div id="prekl-vyber" style="display:none; margin-bottom:8px;">
-            <div style="font-size:13px; color:#ffcc80; text-align:left; margin-bottom:4px;">Táhni prstem přes text, který chceš přeložit. Vytvoří se žlutý rámeček, zbytek fotky se ztmaví. Pak stiskni PŘEČÍST.</div>
+            <div style="font-size:13px; color:#ffcc80; text-align:left; margin-bottom:4px;">Táhni prstem přes text, který chceš přeložit. Vytvoří se žlutý rámeček, zbytek fotky se ztmaví. Pak už můžeš stránku posouvat dolů, výběr se nezruší. Nový výběr: tlačítko VYBRAT ZNOVU.</div>
             <canvas id="prekl-platno" style="width:100%; touch-action:none; border:2px solid #4a7a9a; border-radius:6px; background:#000;" onpointerdown="preklVyberStart(event)" onpointermove="preklVyberTah(event)" onpointerup="preklVyberKonec(event)" onpointercancel="preklVyberKonec(event)"></canvas>
             <div style="display:flex; gap:8px; margin-top:6px;">
                 <button class="btn" style="background:var(--success); flex:3; margin:0;" onclick="preklPrecti()">🔍 PŘEČÍST VYBRANÝ TEXT</button>
+                <button id="prekl-znovu" class="btn" style="display:none; background:#8a6d1d; flex:2; margin:0;" onclick="preklVyberZnovu()">↺ VYBRAT ZNOVU</button>
                 <button class="btn" style="background:#555; flex:1; margin:0;" onclick="preklZrus()">✖</button>
             </div>
         </div>
@@ -1590,7 +1591,19 @@
         });
     }
     // ----- výběr oblasti na fotce -----
-    let preklObraz = null, preklVyber = null, preklTah = null;
+    let preklObraz = null, preklVyber = null, preklTah = null, preklZamek = false;
+    // Po označení textu se výběr zamkne: prstem po fotce jde zase posouvat stránku dolů k překladu a výběr se nezruší.
+    // Nový výběr se udělá tlačítkem "VYBRAT ZNOVU".
+    function preklNastavZamek(z) {
+        preklZamek = z;
+        const c = document.getElementById('prekl-platno'); if (c) c.style.touchAction = z ? 'pan-y' : 'none';
+        const b = document.getElementById('prekl-znovu'); if (b) b.style.display = z ? 'block' : 'none';
+    }
+    function preklVyberZnovu() {
+        preklVyber = null; preklTah = null;
+        preklNastavZamek(false);
+        preklVykresliVyber();
+    }
     function preklVykresliVyber() {
         const c = document.getElementById('prekl-platno');
         if (!c || !preklObraz) return;
@@ -1614,7 +1627,7 @@
         return { x: Math.max(0, Math.min(c.width, (e.clientX - b.left) * sx)), y: Math.max(0, Math.min(c.height, (e.clientY - b.top) * sy)) };
     }
     function preklVyberStart(e) {
-        if (!preklObraz) return;
+        if (!preklObraz || preklZamek) return;
         if (e.preventDefault) e.preventDefault();
         preklTah = preklBod(e); preklVyber = { x: preklTah.x, y: preklTah.y, w: 0, h: 0 };
         try { document.getElementById('prekl-platno').setPointerCapture(e.pointerId); } catch (x) {}
@@ -1632,10 +1645,12 @@
         preklTah = null;
         const c = document.getElementById('prekl-platno');
         if (preklVyber && (preklVyber.w < c.width * 0.03 || preklVyber.h < c.height * 0.015)) preklVyber = null;   // jen ťuknutí = žádný výběr
+        if (preklVyber) preklNastavZamek(true);
         preklVykresliVyber();
     }
     function preklZrus() {
         preklObraz = null; preklVyber = null; preklTah = null;
+        preklNastavZamek(false);
         document.getElementById('prekl-vyber').style.display = 'none';
         preklStav('');
     }
@@ -1679,7 +1694,7 @@
         if (!file) return;
         try {
             const zdroj = await preklObrazNaPlatno(file);
-            preklObraz = zdroj; preklVyber = null; preklTah = null;
+            preklObraz = zdroj; preklVyber = null; preklTah = null; preklNastavZamek(false);
             const c = document.getElementById('prekl-platno');
             c.width = Math.min(1000, zdroj.width); c.height = Math.max(1, Math.round(c.width * zdroj.height / zdroj.width));
             document.getElementById('prekl-vyber').style.display = 'block';
