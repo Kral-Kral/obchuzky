@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.43.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.43.2 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -1274,9 +1274,9 @@
         return dobra >= 2 || dlouhe >= 1;
     }
     // Vrací true, když je popis v pořádku. Jinak ukáže hlášku a vrací false.
-    function zkontrolujPopis(text, co) {
+    function zkontrolujPopis(text, co, priklad) {
         if (popisJeSmysluplny(text)) return true;
-        alert('Popis "' + String(text).trim().slice(0, 40) + '" nedává smysl.\nNapiš ' + (co || 'popis') + ' normální větou nebo aspoň dvěma slovy, aby ho šlo přečíst (například: "Netěsní ventil u čerpadla").');
+        alert('Text "' + String(text).trim().slice(0, 40) + '" nedává smysl.\nNapiš ' + (co || 'popis') + ' normální větou nebo aspoň dvěma slovy, aby ho šlo přečíst' + (priklad ? ' (například: "' + priklad + '")' : '') + '.');
         try { playErr(); } catch (e) {}
         return false;
     }
@@ -2231,7 +2231,7 @@
     function confirmNelze() {
         const reason = document.getElementById('nelze-reason').value.trim();
         if (!reason) { alert('Napiš prosím důvod, proč to nelze splnit.'); return; }
-        if (!zkontrolujPopis(reason, 'důvod')) return;
+        if (!zkontrolujPopis(reason, 'důvod', 'Chybí náhradní díl.')) return;
         document.getElementById('nelze-setup').style.display = 'none';
         document.getElementById('nelze-reason').value = '';
         addToQueue('task_response', 'NELZE', 'NELZE: ' + reason);
@@ -2262,7 +2262,7 @@
     function confirmWorkStart() {
         const desc = document.getElementById('work-start-desc').value.trim();
         if (!desc) { alert('Popiš prosím krátce, co budeš dělat.'); return; }
-        if (!zkontrolujPopis(desc, 'popis činnosti')) return;
+        if (!zkontrolujPopis(desc, 'popis činnosti', 'Výměna dávkovacího čerpadla')) return;
         document.getElementById('work-start-setup').style.display = 'none';
         document.getElementById('work-start-desc').value = '';
         handleWork('start', desc);
@@ -2708,7 +2708,7 @@
         let reportType = document.getElementById('issue-type').value;
         const btn = document.getElementById('btn-send-issue');
         if (!text) { alert("Musíte napsat popis!"); return; }
-        if (!zkontrolujPopis(text, 'popis závady')) return;
+        if (!(reportType === 'INFO' ? zkontrolujPopis(text, 'informaci', 'Voda ve strojovně po předchozí směně.') : zkontrolujPopis(text, 'popis závady', 'Netěsnost chloračního čerpadla'))) return;
         if (fotoPracuje > 0) { alert("Počkej chvíli, fotka se ještě zpracovává."); return; }
 
         // Závada se musí potvrdit: část hlášení patří do INFO.
