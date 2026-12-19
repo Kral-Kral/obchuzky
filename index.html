@@ -75,7 +75,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.31.1 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.32.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -87,6 +87,8 @@
  
 <div class="card hidden" id="boss-card">
     <h3 style="color:var(--success); margin-top:0;">⭐ PANEL VEDOUCÍHO</h3>
+ 
+    <button class="btn btn-hold" style="background:#b71c1c; color:#fff; border:2px solid #ff5252; font-size:16px; margin-bottom:15px;" ontouchstart="startHold(event, 'VYPADEK_EL', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'VYPADEK_EL', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress" id="prog-vypadek"></div>⚡ VÝPADEK EL. ENERGIE (drž 3 s)</button>
  
     <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:15px;">
         <button class="btn" id="boss-tab-btn-board" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:var(--primary); margin-bottom:0;" onclick="showBossTab('board')">🚀 ÚKOLY</button>
@@ -1430,6 +1432,7 @@
                 }
                 else if(v==='NELZE') { document.getElementById('nelze-setup').style.display = 'block'; }
                 else if(v==='CLEAR_LOC') { clearLocationHistory(); }
+                else if(v==='VYPADEK_EL') { odesliVypadekEl(); }
                 else {addToQueue('task_response',v,v);document.getElementById('task-box').style.display='none';stopAlarm();pendingTaskObj=null;updateTaskBubble();} 
                 stopHold(); 
             } 
@@ -1915,6 +1918,21 @@
             else if (d.status === "UNAUTHORIZED") alert('Smazání historie poloh se nezdařilo: nejsi autorizován (zkontroluj PIN).');
             else alert('Smazání historie poloh se nezdařilo (' + d.status + ').');
         } catch(e) { alert('Chyba při mazání historie poloh: ' + (e.message || e)); }
+    }
+ 
+    // Výpadek elektřiny: zpráva přes Telegram vedení i technikům. Posílá se hned (ne do fronty), protože nesmí čekat.
+    let vypadekBezi = false;
+    async function odesliVypadekEl() {
+        if (vypadekBezi) return;
+        if (!navigator.onLine) { alert("Bez internetu nejde výpadek odeslat. Zavolej technikům."); return; }
+        vypadekBezi = true;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'power_outage', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK') { try { playOk(); } catch (e) {} alert("⚡ Výpadek odeslán do Telegramu (příjemců: " + d.prijemcu + ")."); }
+            else alert("Výpadek se NEODESLAL: " + (d.message || d.status) + "\nZavolej technikům.");
+        } catch (e) { alert("Výpadek se NEODESLAL (chyba spojení). Zavolej technikům."); }
+        finally { vypadekBezi = false; }
     }
  
     async function submitBossTask() { 
