@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.41.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.43.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -102,6 +102,7 @@
         <button class="btn" id="boss-tab-btn-meters" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('meters')">📟 ODEČTY</button>
         <button class="btn" id="boss-tab-btn-msg" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('msg')">📣 ZPRÁVA</button>
         <button class="btn" id="boss-tab-btn-prekl" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('prekl')">🌐 PŘEKLAD</button>
+        <button class="btn" id="boss-tab-btn-zar" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zar')">📱 ZAŘÍZENÍ</button>
     </div>
 
     <div id="boss-tab-board">
@@ -185,6 +186,13 @@
         <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Noční směna patří ke dni, kdy začala (19:00). Vyhodnocení je z posledního spuštění vyhodnocení obchůzek.</div>
         <div id="shifts-list" style="text-align:left;"></div>
         <div id="shifts-detail" style="display:none; text-align:left; background:#111; padding:10px; border-radius:4px; margin-top:10px; font-size:13px; white-space:pre-wrap; word-break:break-word; line-height:1.45; max-height:480px; overflow-y:auto;"></div>
+    </div>
+
+    <div id="boss-tab-zar" class="hidden">
+        <div id="zar-rezim" style="text-align:left; background:#111; padding:8px; border-radius:4px; margin-bottom:10px; font-size:13px; color:#ccc;"></div>
+        <button class="btn" style="background:#1a5c27;" onclick="zarizeniSchvalVse()">✅ SCHVÁLIT VŠECHNY ČEKAJÍCÍ</button>
+        <div id="zar-seznam" style="text-align:left;"></div>
+        <button class="btn" style="background:#333;" onclick="zarizeniNactiSeznam()">🔄 OBNOVIT SEZNAM</button>
     </div>
 
     <div id="boss-tab-loc" class="hidden">
@@ -290,9 +298,10 @@
     <div class="card" style="border: 2px solid var(--danger);">
         <h3 style="margin-top:0; color:var(--danger);">🛠️ ZÁVADA / INFO</h3>
         <select id="issue-type" onchange="ulozKonceptText()">
-            <option value="ZÁVADA">🛠️ ZÁVADA</option>
-            <option value="INFO">ℹ️ INFO</option>
+            <option value="INFO">ℹ️ INFO (informace, vzkaz, dotaz)</option>
+            <option value="ZÁVADA">🛠️ ZÁVADA (něco je rozbité)</option>
         </select>
+        <div style="font-size:12px; color:#888; margin:-4px 0 8px; text-align:left;">ZÁVADA je jen to, co je rozbité nebo nefunguje a musí se opravit. Všechno ostatní patří do INFO.</div>
         <textarea id="issue-text" oninput="ulozKonceptText()" placeholder="Popište závadu nebo informaci..." style="min-height:100px;"></textarea>
         <div style="background:#222; padding:10px; border-radius:4px; margin-bottom:10px; border:1px solid #444;">
             <label style="display:block; margin-bottom:10px; font-size:13px; color:#aaa;">FOTO DOKUMENTACE (Max 3):</label>
@@ -358,12 +367,36 @@
     </div>
 </div>
 
+<div id="zav-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:100550; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+    <div class="card" style="border:4px solid var(--danger); width:100%; max-width:480px; text-align:center;">
+        <div style="font-weight:bold; color:var(--danger); font-size:22px; margin-bottom:10px;">🛠️ OPRAVDU SE JEDNÁ O ZÁVADU?</div>
+        <div style="color:#ddd; font-size:16px; line-height:1.4; margin-bottom:14px;">Závada = něco je rozbité nebo nefunguje a musí se opravit. Vzkaz, dotaz nebo informace patří do INFO.</div>
+        <button class="btn" style="background:#b71c1c;" onclick="zavadaVolba('ZAVADA')">🛠️ ANO, JE TO ZÁVADA</button>
+        <button class="btn" style="background:var(--primary);" onclick="zavadaVolba('INFO')">ℹ️ NE, ODESLAT JAKO INFO</button>
+        <button class="btn" style="background:#333;" onclick="zavadaVolba(null)">✖ ZPĚT K TEXTU</button>
+    </div>
+</div>
+
+<div id="zar-box" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.97); z-index:100600; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+    <div class="card" style="border:5px solid #ff9800; width:100%; max-width:520px; text-align:center;">
+        <div id="zar-nadpis" style="font-weight:bold; color:#ff9800; font-size:22px; margin-bottom:10px;"></div>
+        <div id="zar-text" style="color:#fff; font-size:18px; line-height:1.4; margin-bottom:16px;"></div>
+        <button class="btn" style="background:var(--primary);" onclick="zarizeniZnovu()">🔄 ZKUSIT ZNOVU</button>
+        <button class="btn btn-hold" style="background:#b71c1c; color:#fff; border:2px solid #ff5252; margin-top:8px;" ontouchstart="startHold(event, 'GEO_SOS', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'GEO_SOS', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress"></div>🆘 SOS (drž 3 s)</button>
+        <button class="btn" style="background:#1a5c27; margin-top:8px;" onclick="startAzor(); zarizeniNastav(zarStav);">⏱ SPUSTIT AZOR</button>
+        <a href="tel:112" class="btn" style="display:block; background:#b71c1c; color:#fff; text-decoration:none; margin-top:8px;">📞 VOLAT 112</a>
+        <button onclick="odhlasit()" style="background:none; border:none; color:#888; margin-top:12px; font-size:14px;">odhlásit</button>
+    </div>
+</div>
+
 <div id="geo-box" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.97); z-index:100500; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
     <div class="card" style="border:5px solid #ff9800; width:100%; max-width:520px; text-align:center;">
         <div style="font-weight:bold; color:#ff9800; font-size:24px; margin-bottom:10px;">📍 MIMO AREÁL</div>
         <div style="color:#fff; font-size:19px; line-height:1.4; margin-bottom:10px;">Aplikace funguje jen do <span id="geo-polomer">2</span> km od Aqualand Moravia.</div>
         <div id="geo-vzdalenost" style="color:#ffcc80; font-size:17px; margin-bottom:16px;"></div>
         <button class="btn" style="background:var(--primary);" onclick="geoVyhodnot(true)">🔄 ZKUSIT ZNOVU</button>
+        <button class="btn btn-hold" style="background:#b71c1c; color:#fff; border:2px solid #ff5252; margin-top:8px;" ontouchstart="startHold(event, 'GEO_SOS', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'GEO_SOS', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress"></div>🆘 SOS (drž 3 s)</button>
+        <button class="btn" style="background:#1a5c27; margin-top:8px;" onclick="startAzor(); geoVyhodnot();">⏱ SPUSTIT AZOR</button>
         <a href="tel:112" class="btn" style="display:block; background:#b71c1c; color:#fff; text-decoration:none; margin-top:8px;">📞 VOLAT 112</a>
         <div style="color:#888; font-size:12px; margin-top:10px;">Polohu určuje GPS telefonu. Když si myslíš, že tu hlášku vidíš omylem, zapni polohu a stiskni ZKUSIT ZNOVU.</div>
     </div>
@@ -641,6 +674,9 @@
         document.getElementById('boss-tab-meters').classList.toggle('hidden', t !== 'meters');
         document.getElementById('boss-tab-msg').classList.toggle('hidden', t !== 'msg');
         document.getElementById('boss-tab-prekl').classList.toggle('hidden', t !== 'prekl');
+        document.getElementById('boss-tab-zar').classList.toggle('hidden', t !== 'zar');
+        document.getElementById('boss-tab-btn-zar').style.background = (t === 'zar') ? 'var(--primary)' : '#333';
+        if (t === 'zar') zarizeniNactiSeznam();
         document.getElementById('boss-tab-btn-prekl').style.background = (t === 'prekl') ? 'var(--primary)' : '#333';
         document.getElementById('boss-tab-btn-msg').style.background = (t === 'msg') ? 'var(--primary)' : '#333';
         if (t === 'msg') zpravyStavNacti();
@@ -864,7 +900,8 @@
             document.getElementById('boss-card').classList.remove('hidden');
             showBossTab('board');
             loadOnlineStatus();
-            setInterval(() => { loadOnlineStatus(); bossStavObnov(); }, 10000);
+            zarizeniOdznak();
+            setInterval(() => { loadOnlineStatus(); bossStavObnov(); zarizeniOdznak(); }, 10000);
         } else {
             document.getElementById('main-nav').classList.remove('hidden');
             if (cinJeTechnolog()) document.getElementById('nav-cin').classList.remove('hidden');
@@ -1421,7 +1458,8 @@
     }
     function bossStavObnov() {
         const viditelne = (id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); };
-        if (viditelne('boss-tab-msg')) zpravyStavNacti();
+        if (viditelne('boss-tab-zar')) zarizeniNactiSeznam();
+        else if (viditelne('boss-tab-msg')) zpravyStavNacti();
         else if (viditelne('boss-tab-board')) ukolyStavNacti();
     }
 
@@ -1600,6 +1638,97 @@
         btn.disabled = false; btn.innerText = '🌐 PŘELOŽIT';
     }
 
+    // ===== Schvalování telefonů =====
+    // Telefon má náhodné ID (nikde se nezobrazuje). Posílá se serveru s každým požadavkem; ověřuje se tam.
+    const ZAR_ID = (() => {
+        try {
+            let v = localStorage.getItem('aqm_dev_id');
+            if (!v) {
+                v = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(16) + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2));
+                v = String(v).replace(/[^A-Za-z0-9\-]/g, '').slice(0, 60);
+                localStorage.setItem('aqm_dev_id', v);
+            }
+            return v;
+        } catch (e) { return 'tmp' + Date.now().toString(16) + Math.random().toString(16).slice(2, 10); }
+    })();
+    const ZAR_INFO = (() => {
+        try { const m = /\(([^)]*)\)/.exec(navigator.userAgent || ''); return (m ? m[1] : (navigator.userAgent || '')).replace(/^Linux; (U; )?/, '').slice(0, 50); } catch (e) { return ''; }
+    })();
+    (function () {
+        const puvodni = window.fetch.bind(window);
+        window.fetch = function (u, o) {
+            try {
+                if (o && typeof o.body === 'string' && o.body.charAt(0) === '{' && String(u) === SCRIPT_URL) {
+                    o = Object.assign({}, o, { body: '{"deviceId":' + JSON.stringify(ZAR_ID) + ',"deviceInfo":' + JSON.stringify(ZAR_INFO) + (o.body.length > 2 ? ',' : '') + o.body.slice(1) });
+                }
+            } catch (e) {}
+            return puvodni(u, o);
+        };
+    })();
+    let zarStav = 'OK';
+    function zarizeniNastav(s) {
+        zarStav = s || 'OK';
+        const b = document.getElementById('zar-box');
+        if (!b) return;
+        if ((zarStav === 'CEKA' || zarStav === 'ZAM') && tech && !azTimer && role !== 'VEDOUCÍ') {
+            document.getElementById('zar-nadpis').innerText = zarStav === 'ZAM' ? '⛔ TELEFON NEBYL POVOLEN' : '📱 TELEFON ČEKÁ NA SCHVÁLENÍ';
+            document.getElementById('zar-text').innerText = zarStav === 'ZAM'
+                ? 'Vedoucí tento telefon nepovolil. Obrať se na vedoucího.'
+                : 'Vedoucí tě schválí na poradě před směnou. Až to udělá, stiskni ZKUSIT ZNOVU. Naskenovaná data zůstávají v telefonu a odešlou se po schválení.';
+            b.style.display = 'flex';
+        } else { b.style.display = 'none'; }
+    }
+    function zarizeniZnovu() { try { processing = false; } catch (e) {} processQueue(); }
+
+    let zarSeznam = [];
+    async function zarizeniOdznak() {
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'device_list', jenPocet: true, technician: tech, pin: authPin }) }, 15000);
+            const d = await r.json();
+            if (d.status !== 'OK') return;
+            const btn = document.getElementById('boss-tab-btn-zar');
+            if (btn) btn.innerText = '📱 ZAŘÍZENÍ' + (d.cekajici > 0 ? ' (' + d.cekajici + ')' : '');
+        } catch (e) {}
+    }
+    async function zarizeniNactiSeznam() {
+        const box = document.getElementById('zar-seznam');
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'device_list', technician: tech, pin: authPin }) }, 15000);
+            const d = await r.json();
+            if (d.status !== 'OK') { box.innerHTML = '<div style="color:#f66;">' + (d.status === 'UNAUTHORIZED' ? 'Server tuto funkci nezná. Nahraj nový Code.gs.' : 'Chyba: ' + escapeHtml(String(d.status))) + '</div>'; return; }
+            zarSeznam = d.zarizeni || [];
+            document.getElementById('zar-rezim').innerHTML = (d.rezim === 'VYNUTIT'
+                ? '<b style="color:#4caf50;">Režim: VYNUCENO</b> - technik na neschváleném telefonu nemůže pracovat (SOS a Azor fungují vždy).'
+                : (d.rezim === 'SLEDOVAT' ? '<b style="color:#ff9800;">Režim: SLEDOVÁNÍ</b> - telefony se jen zapisují, nikoho to neblokuje.' : '<b>Režim: VYPNUTO</b>'))
+                + '<br>Schválení platí ' + (d.platnost === 'NAVZDY' ? 'dokud ho nezrušíš.' : 'do konce směny (+20 min na předávání).');
+            if (!zarSeznam.length) { box.innerHTML = '<div style="color:#666; padding:8px;">Zatím žádné telefony (zobrazují se ty, které byly aktivní v poslední době).</div>'; return; }
+            const barva = { CEKA: '#ff9800', ZAM: '#d32f2f', OK: '#4caf50' }, text = { CEKA: '⏳ čeká', ZAM: '⛔ zamítnuto', OK: '✅ schváleno' };
+            box.innerHTML = zarSeznam.map((z, i) => `<div style="background:#111; padding:8px; border-radius:4px; margin-bottom:8px; border-left:4px solid ${barva[z.stav]};">
+                <div><b>${escapeHtml(z.technik)}</b> <span style="color:#888; font-size:12px;">(${escapeHtml(z.role)})</span></div>
+                <div style="font-size:12px; color:#888;">${escapeHtml(z.telefon || 'telefon')} …${escapeHtml(z.konec)} | naposledy ${escapeHtml(z.posledni)}${z.rozhodl ? ' | ' + escapeHtml(z.rozhodl) : ''}</div>
+                <div style="margin:4px 0; color:${barva[z.stav]}; font-weight:bold;">${text[z.stav]}</div>
+                <div style="display:flex; gap:6px;">
+                    ${z.stav !== 'OK' ? `<button class="btn" style="background:#1a5c27; padding:8px; margin:0;" onclick="zarizeniRozhodni([${i}],'SCHVALIT')">✅ SCHVÁLIT</button>` : ''}
+                    ${z.stav !== 'ZAM' ? `<button class="btn" style="background:#7a1a14; padding:8px; margin:0;" onclick="zarizeniRozhodni([${i}],'ZAMITNOUT')">✖ ZAMÍTNOUT</button>` : ''}
+                </div></div>`).join('');
+        } catch (e) { box.innerHTML = '<div style="color:#f66;">Chyba: ' + escapeHtml(chybaText(e)) + '</div>'; }
+    }
+    async function zarizeniRozhodni(indexy, rozhodnuti) {
+        const polozky = indexy.map(i => zarSeznam[i] && zarSeznam[i].klic).filter(Boolean);
+        if (!polozky.length) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'device_decide', rozhodnuti, polozky, technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK') { playOk(); } else { alert('Rozhodnutí se nepodařilo uložit (' + d.status + ').'); }
+        } catch (e) { alert('Chyba: ' + chybaText(e)); }
+        zarizeniNactiSeznam(); zarizeniOdznak();
+    }
+    function zarizeniSchvalVse() {
+        const idx = zarSeznam.map((z, i) => z.stav === 'CEKA' ? i : -1).filter(i => i >= 0);
+        if (!idx.length) { alert('Nikdo nečeká na schválení.'); return; }
+        if (confirm('Schválit všechny čekající (' + idx.length + ')?\n' + idx.map(i => zarSeznam[i].technik).join(', '))) zarizeniRozhodni(idx, 'SCHVALIT');
+    }
+
     // ===== Testovací účet: není v seznamu, objeví se po 5 klepnutích na řádek "VERZE" (do 4 sekund) =====
     const TESTR_JMENO = 'Testr';
     let testrKlepy = [];
@@ -1620,7 +1749,7 @@
     }
 
     // ===== Aplikace jen do 2 km od areálu (platí pro techniky; vedoucí ne) =====
-    const GEO_ZAMEK = true;            // false = zámek vypnutý úplně
+    const GEO_ZAMEK = false;           // false = zámek 2 km vypnutý (nahrazen schvalováním telefonů); true = zapnout
     const GEO_VEDOUCI = false;         // true = zámek platí i pro vedoucí (jen na zkoušení)
     const GEO_LAT = 48.9041, GEO_LON = 16.5751;   // střed areálu (stejné souřadnice jako u předpovědi počasí)
     const GEO_POLOMER_M = 2000;
@@ -1917,6 +2046,10 @@
                     if(p.type === 'issue_report') playOk();
                     if(p.type === 'ladder_scan') { loadLadders(); }
                     if(p.type === 'meter_readings') { try { odcNactiMinule(); } catch (e) {} }
+                } else if (res.status === "ZARIZENI") {
+                    // Telefon ještě nikdo neschválil: data zůstávají ve frontě a odešlou se po schválení.
+                    document.getElementById('status').innerText = "📱 ČEKÁ NA SCHVÁLENÍ TELEFONU";
+                    zarizeniNastav(res.zarizeni);
                 } else if (res.status === "UNAUTHORIZED") {
                     document.getElementById('status').innerText = "🔒 NEAUTORIZOVÁNO";
                     try { localStorage.removeItem('aqm_session'); } catch (e) {}
@@ -1944,6 +2077,7 @@
         try {
             const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'check', technician: tech, pin: authPin, role: role }) }, 25000);
             const d = await r.json();
+            if (d.zarizeni !== undefined) zarizeniNastav(d.zarizeni);
             if (d.task) {
                 // Odolnost proti nesouladu verzí: pokud by backend vrátil úkol ve starém
                 // formátu (obyčejný text), převedeme ho na stejný tvar jako nový formát,
@@ -2078,6 +2212,7 @@
                 }
                 else if(v==='NELZE') { document.getElementById('nelze-setup').style.display = 'block'; }
                 else if(v==='VYPADEK_EL') { odesliVypadekEl(); }
+                else if(v==='GEO_SOS') { addToQueue('SOS', 'SOS', 'SOS ALARM!'); playOk(); alert('SOS odesláno.'); }
                 else if(typeof v === 'string' && v.indexOf('CIN_') === 0) { cinnostiAkce(v); }
                 else {addToQueue('task_response',v,v);document.getElementById('task-box').style.display='none';stopAlarm();pendingTaskObj=null;updateTaskBubble();} 
                 stopHold(); 
@@ -2507,7 +2642,7 @@
             localStorage.removeItem('koncept_typ_' + tech);
         } catch (e) {}
         document.getElementById('issue-text').value = '';
-        document.getElementById('issue-type').value = 'ZÁVADA';
+        document.getElementById('issue-type').value = 'INFO';
     }
 
     async function loadOnlineStatus() {
@@ -2554,13 +2689,34 @@
         } catch(e) { alert("Chyba!"); }
     }
 
+    // Potvrzení závady: "ANO, je to závada" / "NE, odeslat jako INFO" / zpět
+    let zavadaResolve = null;
+    function zavadaPotvrd() {
+        return new Promise(resolve => {
+            zavadaResolve = resolve;
+            document.getElementById('zav-modal').style.display = 'flex';
+        });
+    }
+    function zavadaVolba(v) {
+        document.getElementById('zav-modal').style.display = 'none';
+        const r = zavadaResolve; zavadaResolve = null;
+        if (r) r(v);
+    }
+
     async function sendIssueReport() {
         const text = document.getElementById('issue-text').value.trim();
-        const reportType = document.getElementById('issue-type').value;
+        let reportType = document.getElementById('issue-type').value;
         const btn = document.getElementById('btn-send-issue');
         if (!text) { alert("Musíte napsat popis!"); return; }
         if (!zkontrolujPopis(text, 'popis závady')) return;
         if (fotoPracuje > 0) { alert("Počkej chvíli, fotka se ještě zpracovává."); return; }
+
+        // Závada se musí potvrdit: část hlášení patří do INFO.
+        if (reportType === 'ZÁVADA') {
+            const volba = await zavadaPotvrd();
+            if (!volba) return;
+            if (volba === 'INFO') { document.getElementById('issue-type').value = 'INFO'; reportType = 'INFO'; ulozKonceptText(); }
+        }
 
         const timestampSnapshot = Date.now();
 
