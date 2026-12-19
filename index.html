@@ -51,7 +51,7 @@
         .sos-confirmed { background: var(--danger) !important; color: white !important; }
         .del-item { background: #442222; border: 1px solid #663333; color: white; padding: 4px 8px; border-radius: 3px; font-size: 12px; font-weight: bold; }
         .gps-meta { font-size: 10px; color: #888; display: block; margin-top: 2px; }
-        .online-dot { display:inline-block; }
+        .online-dot { display:block; margin:3px 0; }
         .lad-item { background: #222; padding: 10px 12px; margin-bottom: 6px; text-align: left; border: 1px solid #555; border-radius: 4px; display: flex; align-items: center; gap: 10px; }
         .lad-item.lad-ok { border-color: var(--success); }
         .lad-item.lad-wait { border-color: var(--warning); }
@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.49.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.50.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -282,6 +282,7 @@
     <div class="slider-container" id="sos-slider"><div id="sos-text" class="slider-text">>>> SOS PŘEJETÍ >>></div><div id="h-sos" class="slider-handle">🆘</div></div>
     <div class="slider-container" style="border-color:#fff; background:#222; margin-top:10px;" id="call-slider"><div class="slider-text" style="color:#fff;">>>> VOLAT 112 / VEDENÍ >>></div><div id="h-call" class="slider-handle" style="background:#fff; color:#000;">📞</div></div>
 
+    <button id="btn-prekl" class="btn hidden" style="background:#1d3a4a; border:1px solid #4a7a9a;" onclick="preklTechOtevri()">🌐 PŘEKLADAČ</button>
     <button id="btn-ai" class="btn hidden" style="background:#2a2a40; border:1px solid #7e57c2;" onclick="aiOtevri()">Zeptej se <span style="font-size:3em; line-height:1; vertical-align:middle;">🧙‍♂️</span></button>
 
     <div class="card" id="history-section">
@@ -363,6 +364,10 @@
     </div>
 </div>
 
+<div id="prekl-tech-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:#121212; z-index:4050; overflow-y:auto; padding:12px; box-sizing:border-box;">
+    <div id="prekl-tech-obsah"></div>
+    <button class="btn" style="background:#333;" onclick="preklTechZavri()">ZAVŘÍT</button>
+</div>
 <div id="profil-ikona" onclick="profilOtevri()" style="display:none; position:fixed; top:calc(env(safe-area-inset-top, 0px) + 4px); left:6px; z-index:3800; width:38px; height:38px; line-height:38px; text-align:center; font-size:24px; border-radius:50%; background:#222; border:2px solid #666; cursor:pointer;">👤</div>
 <div id="profil-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:4100; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">
     <div style="background:#1e1e1e; border:2px solid #555; border-radius:12px; padding:20px; width:100%; max-width:420px; text-align:center; box-sizing:border-box;">
@@ -982,6 +987,7 @@
         } else {
             document.getElementById('main-nav').classList.remove('hidden');
             if (cinJeTechnolog()) document.getElementById('nav-cin').classList.remove('hidden');
+            document.getElementById('btn-prekl').classList.remove('hidden');
             if (!novaFunkceZakazana()) { document.getElementById('btn-ai').classList.remove('hidden'); mojeZavadySpust(); }
             profilSpust();
             if (METERS[role]) {
@@ -1883,6 +1889,21 @@
                 <div style="color:${ZAV_BARVA[z.stav] || '#888'}; font-weight:bold; margin-top:2px;">${ZAV_IKONA[z.stav] || ''} ${z.stav === 'INFO' ? 'odesláno' : escapeHtml(z.stav)}${z.zmena && z.stav !== 'NOVÁ' && z.stav !== 'INFO' ? ' <span style="color:#888; font-weight:normal; font-size:12px;">(' + escapeHtml(z.zmena) + ')</span>' : ''}</div>
                 ${z.poznamka ? `<div style="color:#9cc9e8; font-size:13px; margin-top:2px;">💬 ${escapeHtml(z.poznamka)}</div>` : ''}</div>`).join('');
         } catch (e) {}
+    }
+
+    // ===== Překladač pro techniky =====
+    // Používá stejný překladač jako vedoucí (jeho blok se při otevření přesune do okna). Dokud jsou nové funkce pro techniky
+    // vypnuté (NOVE_FUNKCE_TECHNICI), ukáže se jen "Prochází vývojem."
+    function preklTechOtevri() {
+        if (novaFunkceZakazana()) { alert(TEXT_VYVOJ); return; }
+        const blok = document.getElementById('boss-tab-prekl');
+        document.getElementById('prekl-tech-obsah').appendChild(blok);
+        blok.classList.remove('hidden');
+        document.getElementById('prekl-tech-modal').style.display = 'block';
+    }
+    function preklTechZavri() {
+        document.getElementById('prekl-tech-modal').style.display = 'none';
+        try { preklZrus(); } catch (e) {}
     }
 
     // ===== Profil a hodnocení =====
