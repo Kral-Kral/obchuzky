@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.38.0 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.39.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -328,7 +328,8 @@
 <div id="pocasi-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.97); z-index:4000; flex-direction:column; padding:20px; box-sizing:border-box; overflow-y:auto;">
     <div id="pocasi-nadpis" style="color:#ff9800; font-weight:bold; font-size:26px; margin-bottom:14px;">⚠️ VÝSTRAHA POČASÍ</div>
     <div id="pocasi-seznam" style="color:#fff; font-size:20px; line-height:1.5; margin-bottom:16px;"></div>
-    <div id="pocasi-pokyn" style="color:#ffcc80; font-size:18px; margin-bottom:24px;"></div>
+    <div id="pocasi-pokyn" style="color:#ffcc80; font-size:18px; margin-bottom:16px;"></div>
+    <div id="pocasi-zdroj" style="color:#9e9e9e; font-size:13px; line-height:1.4; margin-bottom:24px;"></div>
     <button class="btn" style="background:#ff9800; color:#000;" onclick="pocasiPotvrd()">ROZUMÍM</button>
 </div>
 
@@ -1257,6 +1258,9 @@
         document.getElementById('pocasi-nadpis').style.color = kriticka ? '#ff1744' : (silna ? '#ff5252' : '#ff9800');
         document.getElementById('pocasi-seznam').innerHTML = v.polozky.map(p => '<div style="margin-bottom:10px;">' + (p.typ === 'BOURKA' ? '⛈️ ' : p.typ === 'DEST' ? '🌧️ ' : p.typ === 'LEDOVKA' ? '🧊 ' : '💨 ') + escapeHtml(p.text) + '</div>').join('');
         document.getElementById('pocasi-pokyn').innerText = v.pokyn || '';
+        let zk = '';
+        if (v.zkontrolovano) { const d = new Date(v.zkontrolovano); zk = ' Poslední kontrola: ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '.'; }
+        document.getElementById('pocasi-zdroj').innerText = (v.zdroj || 'Zdroj: předpověď počasí Open-Meteo.com pro polohu areálu (předpověď modelu, ne měření přímo u nás).') + zk;
         const pruh = document.getElementById('pocasi-pruh');
         pruh.classList.toggle('pocasi-blika', pocasiAckId() !== v.id || (Date.now() - (v.vytvoreno || 0)) < 30 * 60000);   // bliká, dokud není potvrzeno a ještě 30 minut po každé změně
         pruh.style.background = kriticka ? '#b71c1c' : (silna ? '#ff5252' : '#ff9800');
