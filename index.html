@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.44.1 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.44.2 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -408,7 +408,7 @@
     <div class="card" style="border:3px solid #7e57c2; width:100%; max-width:340px; text-align:center;">
         <div style="font-size:72px; line-height:1.1;">🧙‍♂️</div>
         <div style="color:#fff; font-size:18px; margin:8px 0 14px;">Ani Vaibar neví všechno, zkus AI.</div>
-        <a href="https://gemini.google.com/app" target="_blank" rel="noopener" onclick="aiZavri()" class="btn" style="display:block; background:#7e57c2; color:#fff; text-decoration:none;">✨ OTEVŘÍT GEMINI</a>
+        <a href="https://gemini.google.com/app" target="_blank" rel="noopener" onclick="aiZavri()" class="btn" style="display:block; width:100%; box-sizing:border-box; background:#7e57c2; color:#fff; text-decoration:none; text-align:center;">✨ OTEVŘÍT GEMINI</a>
         <button class="btn" style="background:#333;" onclick="aiZavri()">ZAVŘÍT</button>
     </div>
 </div>
