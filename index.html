@@ -78,7 +78,7 @@
  
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.34.1 (frontend)</div>
+    <div style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.35.2 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -98,6 +98,7 @@
         <button class="btn" id="boss-tab-btn-loc" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('loc')">📍 POLOHA</button>
         <button class="btn" id="boss-tab-btn-shifts" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('shifts')">📅 SMĚNY</button>
         <button class="btn" id="boss-tab-btn-meters" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('meters')">📟 ODEČTY</button>
+        <button class="btn" id="boss-tab-btn-msg" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('msg')">📣 ZPRÁVA</button>
     </div>
  
     <div id="boss-tab-board">
@@ -105,6 +106,29 @@
         <div id="tech-checkboxes" class="tech-grid"></div>
         <textarea id="boss-task-text" style="min-height:180px;" placeholder="Zadej úkol..."></textarea>
         <button id="btn-boss-task" class="btn" style="background:var(--success);" onclick="submitBossTask()">🚀 ODESLAT ÚKOL</button>
+        <h4 style="margin:18px 0 5px; text-align:left; color:#ccc;">👁 KDO PŘEČETL ÚKOL</h4>
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:6px;">Přečteno = technik stiskl „OK ROZUMÍM“ nebo úkol rovnou uzavřel (HOTOVO / NELZE).</div>
+        <div id="ukoly-stav" style="text-align:left; font-size:14px;"></div>
+    </div>
+ 
+    <div id="boss-tab-msg" class="hidden">
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">📣 RYCHLÁ ZPRÁVA</h4>
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Přijde do Telegramu a do aplikace všem vybraným, kdo jsou přihlášení na aktuální směně (den 7:00–19:00, noc 19:00–7:00). Telegram se posílá celé skupině, nelze ho poslat jednomu člověku.</div>
+        <div class="tech-grid" id="zprava-cile">
+            <label class="tech-item"><input type="checkbox" name="zprava-cil" value="VSICHNI" onchange="zpravaCileZmena(this)"> 👥 VŠICHNI</label>
+            <label class="tech-item"><input type="checkbox" name="zprava-cil" value="JMENO:Král" onchange="zpravaCileZmena(this)"> Král</label>
+            <label class="tech-item"><input type="checkbox" name="zprava-cil" value="JMENO:Vaibar" onchange="zpravaCileZmena(this)"> Vaibar</label>
+            <label class="tech-item"><input type="checkbox" name="zprava-cil" value="JMENO:Janča" onchange="zpravaCileZmena(this)"> Janča</label>
+            <label class="tech-item"><input type="checkbox" name="zprava-cil" value="JMENO:Bělíček" onchange="zpravaCileZmena(this)"> Bělíček</label>
+            <label class="tech-item"><input type="checkbox" name="zprava-cil" value="ROLE:Technolog hl. strojovna" onchange="zpravaCileZmena(this)"> Technolog hl. strojovna</label>
+            <label class="tech-item"><input type="checkbox" name="zprava-cil" value="ROLE:Technolog Wellness" onchange="zpravaCileZmena(this)"> Technolog Wellness</label>
+            <label class="tech-item"><input type="checkbox" name="zprava-cil" value="ROLE:Technolog Nový areál" onchange="zpravaCileZmena(this)"> Technolog Nový areál</label>
+            <label class="tech-item"><input type="checkbox" name="zprava-cil" value="ROLE:Údržba" onchange="zpravaCileZmena(this)"> Údržba</label>
+        </div>
+        <textarea id="zprava-text" style="min-height:110px;" maxlength="500" placeholder="Text zprávy..."></textarea>
+        <button id="btn-zprava" class="btn" style="background:#b71c1c;" onclick="zpravaOdeslat()">📣 ODESLAT ZPRÁVU</button>
+        <h4 style="margin:18px 0 5px; text-align:left; color:#ccc;">👁 KDO PŘEČETL (tato směna)</h4>
+        <div id="zpravy-stav" style="text-align:left; font-size:14px;"></div>
     </div>
  
     <div id="boss-tab-meters" class="hidden">
@@ -291,6 +315,15 @@
     <div id="prani-chyba" style="color:#ff5252; font-size:14px; min-height:20px; margin-bottom:8px;"></div>
     <button class="btn" style="background:#1d5a7a;" onclick="praniPotvrd()">SPUSTIT PRANÍ</button>
     <button class="btn" style="background:#444; margin-top:12px;" onclick="praniZavri()">ZRUŠIT</button>
+</div>
+ 
+<div id="zprava-box" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:100000; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">
+    <div class="card" style="border:5px solid #ff5252; width:100%; max-width:520px; text-align:center;">
+        <div style="font-weight:bold; color:#ff5252; font-size:20px; margin-bottom:6px;">📣 ZPRÁVA OD VEDENÍ</div>
+        <div id="zprava-od" style="color:#aaa; font-size:14px; margin-bottom:8px;"></div>
+        <div id="zprava-obsah" style="margin:10px 0 16px; font-size:26px; color:white; white-space:pre-wrap; word-break:break-word;"></div>
+        <button class="btn" style="background:var(--success);" onclick="zpravaPotvrd()">ROZUMÍM</button>
+    </div>
 </div>
  
 <div id="vyk-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.94); z-index:3500; flex-direction:column; justify-content:center; padding:20px; box-sizing:border-box;">
@@ -563,6 +596,10 @@
         document.getElementById('boss-tab-loc').classList.toggle('hidden', t !== 'loc');
         document.getElementById('boss-tab-shifts').classList.toggle('hidden', t !== 'shifts');
         document.getElementById('boss-tab-meters').classList.toggle('hidden', t !== 'meters');
+        document.getElementById('boss-tab-msg').classList.toggle('hidden', t !== 'msg');
+        document.getElementById('boss-tab-btn-msg').style.background = (t === 'msg') ? 'var(--primary)' : '#333';
+        if (t === 'msg') zpravyStavNacti();
+        if (t === 'board') ukolyStavNacti();
         document.getElementById('boss-tab-btn-meters').style.background = (t === 'meters') ? 'var(--primary)' : '#333';
         if (t === 'meters') loadMeterOverview();
         document.getElementById('boss-tab-btn-board').style.background = (t === 'board') ? 'var(--primary)' : '#333';
@@ -785,7 +822,7 @@
             showBossTab('board');
             loadOnlineStatus();
             loadLocationResults();
-            setInterval(() => { loadOnlineStatus(); loadLocationResults(); }, 10000);
+            setInterval(() => { loadOnlineStatus(); loadLocationResults(); bossStavObnov(); }, 10000);
         } else {
             document.getElementById('main-nav').classList.remove('hidden');
             if (cinJeTechnolog()) document.getElementById('nav-cin').classList.remove('hidden');
@@ -1219,6 +1256,130 @@
     }
  
     // ---------- RYCHLÉ ČINNOSTI TECHNOLOGŮ (Praní filtrů, Chloršok, Vlasáky, Separátor) ----------
+        // ===== Rychlá zpráva vedoucích a přehled „kdo přečetl“ =====
+    let zpravaAktId = null, zpravaTimer = null, zpravaHotove = {};
+    try { zpravaHotove = JSON.parse(localStorage.getItem('aqm_zprava_hotove') || '{}') || {}; } catch (e) { zpravaHotove = {}; }
+ 
+    function zpravaCileZmena(el) {
+        const vse = document.querySelector('input[name="zprava-cil"][value="VSICHNI"]');
+        if (el === vse && el.checked) {
+            document.querySelectorAll('input[name="zprava-cil"]').forEach(c => { if (c !== vse) c.checked = false; });
+        } else if (el !== vse && el.checked) { vse.checked = false; }
+    }
+    async function zpravaOdeslat() {
+        const cile = Array.from(document.querySelectorAll('input[name="zprava-cil"]:checked')).map(c => c.value);
+        const text = document.getElementById('zprava-text').value.trim();
+        if (!cile.length) return alert('Vyber příjemce.');
+        if (text.length < 2) return alert('Napiš text zprávy.');
+        if (!confirm('Opravdu odeslat zprávu vybraným?\n\n' + text)) return;
+        const btn = document.getElementById('btn-zprava');
+        btn.disabled = true; btn.innerText = '⏳ ODESÍLÁM...';
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'quick_msg_send', technician: tech, pin: authPin, text: text, cile: cile }) }, 25000);
+            const d = await r.json();
+            if (d.status === 'OK') {
+                document.getElementById('zprava-text').value = '';
+                playOk();
+                let info = 'Zpráva odeslána.\nV aplikaci ji uvidí přihlášení: ' + d.prijemcu + '.';
+                info += d.telegram > 0 ? '\nTelegram: odesláno do ' + d.telegram + ' chatů.' : '\nTelegram zprávu nikomu neodeslal (chaty zatím nejsou nastavené nebo bot selhal).';
+                alert(info);
+                zpravyStavNacti();
+            } else { playErr(); alert(d.message || 'Zprávu se nepodařilo odeslat.'); }
+        } catch (e) { playErr(); alert('Bez internetu zprávu nelze odeslat. Zkus to znovu, až bude signál.'); }
+        btn.disabled = false; btn.innerText = '📣 ODESLAT ZPRÁVU';
+    }
+    function zpravaPrijata(z) {
+        if (!z || !z.id) return;
+        if (zpravaHotove[z.id]) { zpravaPosliPotvrzeni(z.id); return; }   // už potvrzeno, jen se znovu doručuje potvrzení serveru
+        if (zpravaAktId === z.id) return;
+        zpravaAktId = z.id;
+        document.getElementById('zprava-od').innerText = 'Od: ' + z.od + (z.cas ? ' v ' + z.cas : '');
+        document.getElementById('zprava-obsah').innerText = z.text;
+        document.getElementById('zprava-box').style.display = 'flex';
+        if (zpravaTimer) clearInterval(zpravaTimer);
+        try { playAlarmSound(); } catch (e) {}
+        try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {}
+        zpravaTimer = setInterval(() => { try { playAlarmSound(); } catch (e) {} }, 1500);
+    }
+    function zpravaSkryj() {
+        if (!zpravaAktId) return;
+        zpravaAktId = null;
+        document.getElementById('zprava-box').style.display = 'none';
+        if (zpravaTimer) { clearInterval(zpravaTimer); zpravaTimer = null; }
+    }
+    function zpravaPotvrd() {
+        const id = zpravaAktId;
+        if (!id) return;
+        zpravaHotove[id] = Date.now();
+        try {
+            const klice = Object.keys(zpravaHotove);
+            if (klice.length > 40) klice.sort((a, b) => zpravaHotove[a] - zpravaHotove[b]).slice(0, klice.length - 40).forEach(k => delete zpravaHotove[k]);
+            localStorage.setItem('aqm_zprava_hotove', JSON.stringify(zpravaHotove));
+        } catch (e) {}
+        zpravaSkryj();
+        zpravaPosliPotvrzeni(id);
+    }
+    let zpravaAckCas = {};
+    async function zpravaPosliPotvrzeni(id) {
+        if (zpravaAckCas[id] && Date.now() - zpravaAckCas[id] < 8000) return;
+        zpravaAckCas[id] = Date.now();
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'quick_msg_ack', technician: tech, pin: authPin, id: id }) }, 15000);
+            await r.json();
+        } catch (e) { /* server zprávu nabídne znovu při další kontrole a potvrzení se zopakuje */ }
+    }
+    function zpravaRadekLide(l) {
+        const ikona = l.precetl ? '✅' : (l.nepritomen ? '🚫' : '⏳');
+        const barva = l.precetl ? '#7CFC9A' : (l.nepritomen ? '#888' : '#ffb74d');
+        const stav = l.precetl ? ('přečetl ' + escapeHtml(l.cas || '')) : (l.nepritomen ? escapeHtml(l.role) : 'nepřečetl');
+        return '<div style="color:' + barva + '; padding:2px 0;">' + ikona + ' ' + escapeHtml(l.jmeno) + (l.nepritomen ? '' : ' <span style="color:#888;">(' + escapeHtml(l.role || '') + ')</span>') + ' – ' + stav + '</div>';
+    }
+    async function zpravyStavNacti() {
+        const box = document.getElementById('zpravy-stav');
+        if (!box) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'quick_msg_status', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status !== 'OK') { box.innerText = 'Přehled se nepodařilo načíst.'; return; }
+            if (!d.zpravy.length) { box.innerHTML = '<div style="color:#888;">Na této směně zatím žádná zpráva.</div>'; return; }
+            box.innerHTML = d.zpravy.map(z => {
+                const prec = z.lide.filter(l => l.precetl).length;
+                return '<div style="background:#111; border-radius:6px; padding:8px; margin-bottom:8px;">' +
+                    '<div style="color:#ccc;"><b>' + escapeHtml(z.cas) + '</b> ' + escapeHtml(z.od) + ': ' + escapeHtml(z.text) + '</div>' +
+                    '<div style="color:#9cc9e8; font-size:13px; margin:3px 0;">Přečetlo ' + prec + ' z ' + z.lide.length + '</div>' +
+                    (z.lide.length ? z.lide.map(zpravaRadekLide).join('') : '<div style="color:#888;">Zatím není přihlášen nikdo z vybraných.</div>') + '</div>';
+            }).join('');
+        } catch (e) { box.innerText = 'Bez spojení, přehled se obnoví, až bude internet.'; }
+    }
+    async function ukolyStavNacti() {
+        const box = document.getElementById('ukoly-stav');
+        if (!box) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'task_status', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status !== 'OK') { box.innerText = 'Přehled se nepodařilo načíst.'; return; }
+            if (!d.ukoly.length) { box.innerHTML = '<div style="color:#888;">Žádné úkoly.</div>'; return; }
+            box.innerHTML = d.ukoly.map(u => {
+                const ikona = u.stav === 'HOTOVO' ? '✅' : (u.stav === 'NELZE' ? '❌' : (u.precetl ? '👁' : '⏳'));
+                const barva = u.stav === 'HOTOVO' ? '#7CFC9A' : (u.stav === 'NELZE' ? '#ff8a80' : (u.precetl ? '#9cc9e8' : '#ffb74d'));
+                const stav = u.stav ? (u.stav + (u.casOdpovedi ? ' ' + escapeHtml(u.casOdpovedi) : '')) : (u.precetl ? ('přečetl ' + escapeHtml(u.casPrecteni)) : 'nepřečetl');
+                const txt = u.text.length > 60 ? u.text.substring(0, 60) + '…' : u.text;
+                return '<div style="background:#111; border-radius:6px; padding:6px 8px; margin-bottom:6px; color:' + barva + ';">' + ikona + ' <b>' + escapeHtml(u.jmeno) + '</b> – ' + stav +
+                    '<div style="color:#999; font-size:12px;">' + escapeHtml(u.zadano) + ' · ' + escapeHtml(txt) + (u.poznamka ? ' · ' + escapeHtml(u.poznamka) : '') + '</div></div>';
+            }).join('');
+        } catch (e) { box.innerText = 'Bez spojení, přehled se obnoví, až bude internet.'; }
+    }
+    function bossStavObnov() {
+        const viditelne = (id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); };
+        if (viditelne('boss-tab-msg')) zpravyStavNacti();
+        else if (viditelne('boss-tab-board')) ukolyStavNacti();
+    }
+ 
+    // Nové funkce pro techniky vypnuté (stejný přepínač je i v Code.gs). Vedoucí je používají normálně.
+    const NOVE_FUNKCE_TECHNICI = false;
+    const TEXT_VYVOJ = 'Prochází vývojem.';
+    function novaFunkceZakazana() { return !NOVE_FUNKCE_TECHNICI && role !== 'VEDOUCÍ'; }
+ 
     const CIN_ROLE = ['Technolog hl. strojovna', 'Technolog Wellness', 'Technolog Nový areál'];
     const CIN_NAZVY = { PRANI: 'Praní filtrů', CHLORSOK: 'Chloršok', VLASAKY: 'Vlasáky', SEPARATOR: 'Separátor' };
     const CIN_FILTRY = { 'F-RELAX': ['F1', 'F2', 'F3', 'F4', 'F5', 'F6'], 'F-RAMPA/KRÁTER': ['F1', 'F2'], 'F-TOBOGÁNY': ['F1', 'F2'] };
@@ -1306,12 +1467,14 @@
         if (cinSpusteno || !cinJeTechnolog()) return;
         cinSpusteno = true;
         cinVykresli();
+        if (novaFunkceZakazana()) return;
         setTimeout(cinnostiNacti, 1500);
         setInterval(cinnostiNacti, 20000);
         setInterval(cinVykresliCas, 1000);
     }
     async function cinnostiAkce(v) {
         if (!cinJeTechnolog() || cinBusy) return;
+        if (novaFunkceZakazana()) { alert(TEXT_VYVOJ); return; }
         if (v.indexOf('CIN_END:') === 0) return cinUkonci(v.substring(8));
         if (v.indexOf('CIN_EXT:') === 0) return cinProdluz(v.substring(8));
         const typ = v.substring(4);
@@ -1490,7 +1653,7 @@
             }
         }
         try {
-            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'check', technician: tech, pin: authPin }) }, 25000);
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'check', technician: tech, pin: authPin, role: role }) }, 25000);
             const d = await r.json();
             if (d.task) {
                 // Odolnost proti nesouladu verzí: pokud by backend vrátil úkol ve starém
@@ -1517,6 +1680,7 @@
                     currentTaskText = taskKey; startAlarm();
                 }
             } else { pendingTaskObj = null; updateTaskBubble(); document.getElementById('task-box').style.display = 'none'; stopAlarm(); }
+            if (d.zprava && !novaFunkceZakazana()) { zpravaPrijata(d.zprava); } else { zpravaSkryj(); }
             if (d.locationRequested) { sendLocationResponse(); }
             document.getElementById('status').innerText = "ONLINE";
         } catch(e) { console.error('processQueue check chyba:', e); }
