@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.54.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.55.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -2210,11 +2210,13 @@
         zarStav = s || 'OK';
         const b = document.getElementById('zar-box');
         if (!b) return;
-        if ((zarStav === 'CEKA' || zarStav === 'ZAM') && tech && !azTimer && role !== 'VEDOUCÍ') {
-            document.getElementById('zar-nadpis').innerText = zarStav === 'ZAM' ? '⛔ TELEFON NEBYL POVOLEN' : '📱 TELEFON ČEKÁ NA SCHVÁLENÍ';
-            document.getElementById('zar-text').innerText = zarStav === 'ZAM'
+        if ((zarStav === 'CEKA' || zarStav === 'ZAM' || zarStav === 'BLOK') && tech && !azTimer && role !== 'VEDOUCÍ') {
+            document.getElementById('zar-nadpis').innerText = zarStav === 'BLOK' ? '⏸ TELEFON JE DOČASNĚ ZABLOKOVÁN' : (zarStav === 'ZAM' ? '⛔ TELEFON NEBYL POVOLEN' : '📱 TELEFON ČEKÁ NA SCHVÁLENÍ');
+            document.getElementById('zar-text').innerText = zarStav === 'BLOK'
+                ? 'Vedoucí tento telefon dočasně zablokoval. SOS a Azor fungují dál. Obrať se na vedoucího.'
+                : (zarStav === 'ZAM'
                 ? 'Vedoucí tento telefon nepovolil. Obrať se na vedoucího.'
-                : 'Vedoucí tě schválí na poradě před směnou. Až to udělá, stiskni ZKUSIT ZNOVU. Naskenovaná data zůstávají v telefonu a odešlou se po schválení.';
+                : 'Vedoucí tě schválí na poradě před směnou. Až to udělá, stiskni ZKUSIT ZNOVU. Naskenovaná data zůstávají v telefonu a odešlou se po schválení.');
             b.style.display = 'flex';
         } else { b.style.display = 'none'; }
     }
@@ -2231,6 +2233,33 @@
         } catch (e) {}
     }
     const zarOtevrene = { OK: false, ZAM: false };   // schválené a zamítnuté telefony jsou po otevření panelu sbalené
+    async function zarizeniPost(telo, chybaText2) {
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ technician: tech, pin: authPin }, telo)) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK') playOk(); else alert(d.status === 'UNAUTHORIZED' ? 'Server tuto funkci nezná. Nahraj nový Code.gs.' : (chybaText2 || 'Nepodařilo se uložit') + ' (' + d.status + ').');
+        } catch (e) { alert('Chyba: ' + chybaText(e)); }
+        zarizeniNactiSeznam();
+    }
+    function zarizeniPojmenuj(i) {
+        const z = zarSeznam[i]; if (!z) return;
+        const n = prompt('Název telefonu (např. „Služební telefon Fuks“ nebo „Soukromý“). Vidíš ho jen ty. Nejvýš 40 znaků:', z.nazev || '');
+        if (n === null) return;
+        zarizeniPost({ type: 'device_rename', klic: z.klic, nazev: n }, 'Nepodařilo se pojmenovat');
+    }
+    function zarizeniBlokuj(i) {
+        const z = zarSeznam[i]; if (!z) return;
+        const h = prompt('Dočasně zablokovat telefon ' + (z.nazev || z.telefon || '') + ' (' + z.technik + ').\n\nNa kolik hodin? Prázdné = do odvolání (odblokuješ ho tlačítkem). Nejvýš 720 hodin.\n\nZablokovaný telefon nemůže skenovat ani nic hlásit, SOS a Azor fungují dál.', '');
+        if (h === null) return;
+        const hod = String(h).trim() === '' ? 0 : Math.floor(Number(String(h).replace(',', '.')));
+        if (String(h).trim() !== '' && !(hod >= 1 && hod <= 720)) { alert('Zadej počet hodin 1 až 720, nebo nech prázdné.'); return; }
+        zarizeniPost({ type: 'device_block', klic: z.klic, akce: 'BLOKOVAT', hodiny: hod }, 'Nepodařilo se zablokovat');
+    }
+    function zarizeniOdblokuj(i) {
+        const z = zarSeznam[i]; if (!z) return;
+        if (!confirm('Odblokovat telefon ' + (z.nazev || z.telefon || '') + ' (' + z.technik + ')?')) return;
+        zarizeniPost({ type: 'device_block', klic: z.klic, akce: 'ODBLOKOVAT' }, 'Nepodařilo se odblokovat');
+    }
     function zarizeniPrepniSkupinu(st) { zarOtevrene[st] = !zarOtevrene[st]; zarizeniNactiSeznam(); }
     async function zarizeniNactiSeznam() {
         const box = document.getElementById('zar-seznam');
@@ -2241,21 +2270,28 @@
             zarSeznam = d.zarizeni || [];
             document.getElementById('zar-rezim').innerHTML = (d.rezim === 'VYNUTIT'
                 ? '<b style="color:#4caf50;">Režim: VYNUCENO</b> - technik na neschváleném telefonu nemůže pracovat (SOS a Azor fungují vždy).'
-                : (d.rezim === 'SLEDOVAT' ? '<b style="color:#ff9800;">Režim: SLEDOVÁNÍ</b> - telefony se jen zapisují, nikoho to neblokuje.' : '<b>Režim: VYPNUTO</b>'))
+                : (d.rezim === 'SLEDOVAT' ? '<b style="color:#ff9800;">Režim: SLEDOVÁNÍ</b> - telefony se jen zapisují, nikoho to neblokuje (ani ruční blokace nefunguje, dokud nepřepneš režim na VYNUCENO).' : '<b>Režim: VYPNUTO</b>'))
                 + '<br>Schválení platí ' + (d.platnost === 'NAVZDY' ? 'dokud ho nezrušíš.' : 'do konce směny (+20 min na předávání).');
             if (!zarSeznam.length) { box.innerHTML = '<div style="color:#666; padding:8px;">Zatím žádné telefony (zobrazují se ty, které byly aktivní v poslední době).</div>'; return; }
-            const barva = { CEKA: '#ff9800', ZAM: '#d32f2f', OK: '#4caf50' }, text = { CEKA: '⏳ čeká na schválení', ZAM: '⛔ zamítnuto', OK: '✅ schváleno' };
+            const barva = { CEKA: '#ff9800', ZAM: '#d32f2f', OK: '#4caf50', BLOK: '#9c27b0' }, text = { CEKA: '⏳ čeká na schválení', ZAM: '⛔ zamítnuto', OK: '✅ schváleno', BLOK: '⏸ dočasně zablokováno' };
             const karta = (z, i) => `<div style="background:#111; padding:8px; border-radius:4px; margin-bottom:8px; border-left:4px solid ${barva[z.stav]};">
+                <div style="font-size:16px; font-weight:bold; color:${z.nazev ? '#fff' : '#777'};">📛 ${z.nazev ? escapeHtml(z.nazev) : 'bez názvu'}</div>
                 <div><b>${escapeHtml(z.technik)}</b> <span style="color:#888; font-size:12px;">(${escapeHtml(z.role)})</span></div>
                 <div style="font-size:14px; margin:2px 0;">📱 ${escapeHtml(z.telefon || 'neznámý telefon')}</div>
                 <div style="font-size:12px; color:#888;">ID …${escapeHtml(z.konec)} | naposledy ${escapeHtml(z.posledni)}${z.rozhodl ? ' | ' + escapeHtml(z.rozhodl) : ''}</div>
-                <div style="margin:4px 0; color:${barva[z.stav]}; font-weight:bold;">${text[z.stav]}</div>
+                <div style="margin:4px 0; color:${barva[z.stav]}; font-weight:bold;">${text[z.stav]}${z.blokDo ? ' ' + escapeHtml(z.blokDo) : ''}</div>
+                <div style="display:flex; gap:6px; margin-bottom:6px;">
+                    <button class="btn" style="background:#37474f; padding:8px; margin:0;" onclick="zarizeniPojmenuj(${i})">✏️ POJMENOVAT</button>
+                    ${z.stav === 'OK' ? `<button class="btn" style="background:#6a1b9a; padding:8px; margin:0;" onclick="zarizeniBlokuj(${i})">⏸ BLOKOVAT</button>` : ''}
+                    ${z.stav === 'BLOK' ? `<button class="btn" style="background:#1a5c27; padding:8px; margin:0;" onclick="zarizeniOdblokuj(${i})">▶ ODBLOKOVAT</button>` : ''}
+                </div>
                 <div style="display:flex; gap:6px;">
-                    ${z.stav !== 'OK' ? `<button class="btn" style="background:#1a5c27; padding:8px; margin:0;" onclick="zarizeniRozhodni([${i}],'SCHVALIT')">✅ SCHVÁLIT</button>` : ''}
+                    ${z.stav !== 'OK' && z.stav !== 'BLOK' ? `<button class="btn" style="background:#1a5c27; padding:8px; margin:0;" onclick="zarizeniRozhodni([${i}],'SCHVALIT')">✅ SCHVÁLIT</button>` : ''}
                     ${z.stav === 'OK' ? `<button class="btn" style="background:#7a1a14; padding:8px; margin:0;" onclick="if(confirm('Odebrat schválení tomuto telefonu?')) zarizeniRozhodni([${i}],'ZAMITNOUT')">✖ ODEBRAT SCHVÁLENÍ</button>` : ''}
+                    ${z.stav === 'BLOK' ? `<button class="btn" style="background:#7a1a14; padding:8px; margin:0;" onclick="if(confirm('Odebrat schválení tomuto telefonu?')) zarizeniRozhodni([${i}],'ZAMITNOUT')">✖ ODEBRAT SCHVÁLENÍ</button>` : ''}
                     ${z.stav === 'CEKA' ? `<button class="btn" style="background:#7a1a14; padding:8px; margin:0;" onclick="zarizeniRozhodni([${i}],'ZAMITNOUT')">✖ ZAMÍTNOUT</button>` : ''}
                 </div></div>`;
-            const skupiny = [['CEKA', '⏳ ČEKAJÍ NA SCHVÁLENÍ'], ['OK', '✅ SCHVÁLENÉ TELEFONY'], ['ZAM', '⛔ ZAMÍTNUTÉ']];
+            const skupiny = [['CEKA', '⏳ ČEKAJÍ NA SCHVÁLENÍ'], ['BLOK', '⏸ DOČASNĚ ZABLOKOVANÉ'], ['OK', '✅ SCHVÁLENÉ TELEFONY'], ['ZAM', '⛔ ZAMÍTNUTÉ']];
             const skupinaZobraz = (st, nadpis, polozky) => {
                 const sbalitelna = (st === 'OK' || st === 'ZAM');
                 const otevrena = !sbalitelna || zarOtevrene[st];
