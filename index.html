@@ -81,7 +81,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.56.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.56.2 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -443,6 +443,23 @@
         <div id="osob-nadpis" style="font-weight:bold; font-size:26px; margin-bottom:8px;"></div>
         <div id="osob-obsah" style="margin:10px 0 16px; font-size:24px; color:white; white-space:pre-wrap; word-break:break-word;"></div>
         <button class="btn" style="background:var(--success);" onclick="osobniPotvrd()">ROZUMÍM</button>
+    </div>
+</div>
+
+<div id="hlasky-ukazka" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); z-index:100700; overflow-y:auto; padding:16px; box-sizing:border-box; text-align:left;">
+    <div style="color:#ffd54f; font-size:20px; font-weight:bold; margin-bottom:4px;">🧪 Ukázka všech hlášek (jen pro Testr, jednou)</div>
+    <div style="color:#aaa; font-size:13px; margin-bottom:12px;">Takhle vypadají hlášky ve státní svátek. Po zavření se už nezobrazí.</div>
+    <div id="hlasky-ukazka-seznam"></div>
+    <button class="btn" style="background:var(--success); margin-top:12px;" onclick="hlaskyUkazkaZavri()">ZAVŘÍT</button>
+</div>
+
+<div id="svatek-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:100450; align-items:center; justify-content:center; padding:30px; box-sizing:border-box;">
+    <div class="card" style="border:3px solid #ffd54f; width:100%; max-width:340px; text-align:center;">
+        <div style="font-size:64px; line-height:1.1;">🎉</div>
+        <div style="color:#ffd54f; font-size:22px; font-weight:bold; margin:8px 0 6px;">Všechno nejlepší k svátku!</div>
+        <div style="color:#fff; font-size:18px; margin-bottom:14px;">Dnes slaví svátek <b id="svatek-popreni-jmeno"></b>. 🎂</div>
+        <button class="btn" style="background:var(--success);" onclick="svatekPopreniZavri()">Díky 🙂</button>
+        <button class="btn" style="background:#333;" onclick="svatekPopreniZavri()">Naser si 😄</button>
     </div>
 </div>
 
@@ -998,6 +1015,8 @@
         pocasiSpust();
         cinnostiSpust();
         geoSpust();
+        try { svatekPopreni(); } catch (e) {}
+        try { hlaskyUkazkaOtevri(); } catch (e) {}
 
         if (role === "VEDOUCÍ") {
             const grid = document.getElementById('tech-checkboxes');
@@ -2155,13 +2174,22 @@
         'Felix|Tobiáš|Hubert|Karel, Karla|Miriam|Liběna|Saskie|Bohumír, Bohumíra|Bohdan|Evžen|Martin|Benedikt|Tibor|Sáva|Leopold|Otmar|Mahulena, Gertruda|Romana|Alžběta|Nikola|Albert|Cecílie|Klement|Emílie|Kateřina|Artur|Xenie|René|Zina|Ondřej',
         'Iva|Blanka|Svatoslav|Barbora|Jitka|Mikuláš|Ambrož, Benjamín|Květoslava|Vratislav|Julie|Danuše, Dana|Simona|Lucie|Lýdie|Radan, Radana|Albína|Daniel|Miloslav|Ester|Dagmar|Natálie|Šimon|Vlasta|Eva, Adam||Štěpán|Žaneta|Bohumila|Judita|David|Silvestr'
     ];
-    const SVATKY_HLASKY = [
-        'Makáš za plat rakouské uklízečky 💪',
-        'Ostatní grilují, ty hlídáš vodu 😎',
-        'Voda o svátcích neví, že je svátek 🏊',
-        'Svátek mají všichni, jen ne ty 😄',
-        'Dnes ti vlast dala volno, bazén ne 🙃'
-    ];
+    // Hlášky ke státním svátkům: klíč = „den.měsíc“, Velký pátek = „VP“, Velikonoční pondělí = „VPO“. Funkce dostane rok (pro výročí).
+    const SVATKY_HLASKY = {
+        '1.1': () => 'Je tu Nový rok, tak ať je bohatý, jak Babišův Agrofert!!',
+        'VP': () => 'Velký pátek ve velkém Aquaparku, ty máš teda štěstí 😃 Ale makáš za dvojnásobek...money, money, money 💵',
+        'VPO': () => 'Dnes se mrská, tak sebou mrskni, ať se můžeš po práci taky zmrskat!! 💪',
+        '1.5': () => 'Svátek práce slavit prací? To by mělo být trestné!! Smrt bazénům!!',
+        '8.5': () => 'Dnes je čas zkusit štěstí ve sportce!! Je den vítězství ⚔️',
+        '5.7': rok => 'Na tyhle dva frajery se vzpomíná už ' + (rok - 885) + ' let!! Tak dlouho tady tento Aquapark nebude, ale i na tebe se jednou může vzpomínat, co jsi pro nás udělal!!',
+        '6.7': () => 'Kdyby Jan Hus pracoval u nás, mohl být úplně v klidu. Čest jeho památce, díky němu to dnes cinká víc 💵',
+        '28.9': () => 'Svatý Václav byl přemyslovský mučedník, díky němu máš dnes kačáky za dvě!! Až po výplatě půjdeš na pivo, dej si na něj jednu medovinku 🍷',
+        '28.10': () => 'Náš aquapark je důkazem, že Češi a Slováci jsou stále bratři!! Než začne MS v hokeji 😃',
+        '17.11': () => 'Svoboda a demokracie je stejně důležitá, jako bezvadná voda!!',
+        '24.12': () => 'Dnes jsi sám „doma“. Hlídej barák jako Kevin!! 🏠',
+        '25.12': () => 'Marv a Harry se do baráku nedostali!! Ale bacha...dnes se vrací rodiče, rychle všechno ukliď.',
+        '26.12': () => 'Na Štěpána není pána?? Pozor, s tím by pan Vaibar nemusel souhlasit 😱'
+    };
     function velikonoce(rok) {   // neděle velikonoční (Meeus/Jones/Butcher)
         const a = rok % 19, b = Math.floor(rok / 100), c = rok % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
         const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
@@ -2188,7 +2216,9 @@
         } catch (e) { const d = datum || new Date(); rok = d.getFullYear(); mesic = d.getMonth() + 1; den = d.getDate(); }
         const jmeno = ((SVATKY_JMENA[mesic - 1] || '').split('|')[den - 1] || '').trim();
         const statni = statniSvatekNazev(rok, mesic, den);
-        const hlaska = statni ? SVATKY_HLASKY[(mesic * 31 + den) % SVATKY_HLASKY.length] : '';
+        let klicH = den + '.' + mesic;
+        if (statni === 'Velký pátek') klicH = 'VP'; else if (statni === 'Velikonoční pondělí') klicH = 'VPO';
+        const hlaska = (statni && SVATKY_HLASKY[klicH]) ? SVATKY_HLASKY[klicH](rok) : '';
         return { rok: rok, mesic: mesic, den: den, jmeno: jmeno, statni: statni, hlaska: hlaska };
     }
     function svatekPruhVykresli() {
@@ -2214,6 +2244,50 @@
     }
     svatekPruhVykresli();
     setInterval(svatekPruhVykresli, 60000);
+
+
+    // Přání k svátku: jedno okno za den po přihlášení člověka, který má dnes svátek. Nic se neodesílá, vedoucí odpověď nevidí.
+    function svatekMaJmeno(celeJmeno, svatekJmena) {
+        const prvni = String(celeJmeno || '').trim().split(/\s+/)[0].toLowerCase();
+        if (!prvni) return false;
+        return String(svatekJmena || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean).indexOf(prvni) >= 0;
+    }
+    function svatekPopreni() {
+        if (novaFunkceZakazana()) return;
+        const s = svatekDnes();
+        if (!s.jmeno || !svatekMaJmeno(tech, s.jmeno)) return;
+        const klic = s.rok + '-' + s.mesic + '-' + s.den + '|' + tech;
+        try { if (localStorage.getItem('aqm_svatek_popreni') === klic) return; localStorage.setItem('aqm_svatek_popreni', klic); } catch (e) {}
+        document.getElementById('svatek-popreni-jmeno').textContent = String(tech).trim().split(/\s+/)[0];
+        document.getElementById('svatek-modal').style.display = 'flex';
+    }
+    function svatekPopreniZavri() { document.getElementById('svatek-modal').style.display = 'none'; }
+
+
+    // Jednorázová ukázka všech hlášek: ukáže se jen účtu Testr, jednou (po zavření se už nezobrazí).
+    function hlaskyUkazkaOtevri() {
+        if (tech !== TESTR_JMENO) return;
+        try { if (localStorage.getItem('aqm_hlasky_ukazka') === '1') return; } catch (e) {}
+        const rok = svatekDnes().rok;
+        const polozky = [['1. 1. – Nový rok', '1.1'], ['Velký pátek (každý rok jiné datum)', 'VP'], ['Velikonoční pondělí (každý rok jiné datum)', 'VPO'],
+            ['1. 5. – Svátek práce', '1.5'], ['8. 5. – Den vítězství', '8.5'], ['5. 7. – Cyril a Metoděj', '5.7'], ['6. 7. – Jan Hus', '6.7'],
+            ['28. 9. – Den české státnosti', '28.9'], ['28. 10. – Vznik Československa', '28.10'], ['17. 11. – Den boje za svobodu a demokracii', '17.11'],
+            ['24. 12. – Štědrý den', '24.12'], ['25. 12. – 1. svátek vánoční', '25.12'], ['26. 12. – 2. svátek vánoční', '26.12']];
+        const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        document.getElementById('hlasky-ukazka-seznam').innerHTML = polozky.map(p =>
+            '<div style="border:2px solid #ffd54f; border-radius:4px; padding:8px 10px; margin-bottom:10px; background:#1b1b1b;">' +
+            '<div style="font-size:12px; color:#aaa; margin-bottom:4px;">' + esc(p[0]) + '</div>' +
+            '<div style="font-size:18px; font-weight:bold; color:#ffd54f;">🇨🇿 Dnes je státní svátek!!</div>' +
+            '<div style="font-size:15px; font-weight:bold; color:#fff; margin-top:3px;">' + esc(SVATKY_HLASKY[p[1]](rok)) + '</div></div>').join('') +
+            '<div style="border:2px solid #ffd54f; border-radius:4px; padding:8px 10px; background:#1b1b1b;"><div style="font-size:12px; color:#aaa; margin-bottom:4px;">Přání k svátku (okno po přihlášení)</div>' +
+            '<div style="font-size:20px; font-weight:bold; color:#ffd54f;">🎉 Všechno nejlepší k svátku!</div><div style="font-size:16px; color:#fff;">Dnes slaví svátek <b>Vojtěch</b>. 🎂</div>' +
+            '<div style="margin-top:6px; font-size:13px; color:#ccc;">[ Díky 🙂 ]  [ Naser si 😄 ]</div></div>';
+        document.getElementById('hlasky-ukazka').style.display = 'block';
+    }
+    function hlaskyUkazkaZavri() {
+        try { localStorage.setItem('aqm_hlasky_ukazka', '1'); } catch (e) {}
+        document.getElementById('hlasky-ukazka').style.display = 'none';
+    }
 
     // ===== Zeptej se 🧌 =====
     function aiOtevri() { document.getElementById('ai-modal').style.display = 'flex'; }
