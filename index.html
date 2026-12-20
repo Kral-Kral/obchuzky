@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.53.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.54.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -106,6 +106,7 @@
         <button class="btn" id="boss-tab-btn-osob" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('osob')">💪🏻 POCHVALA / 😤 VÝTKA</button>
         <button class="btn" id="boss-tab-btn-zav" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zav')">🛠️ ZÁVADY</button>
         <button class="btn" id="boss-tab-btn-hod" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('hod')">📊 HODNOCENÍ</button>
+        <button class="btn" id="boss-tab-btn-tol" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('tol')">⚙️ TOLERANCE</button>
     </div>
 
     <div id="boss-tab-board">
@@ -217,6 +218,18 @@
         <div id="hod-info" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;"></div>
         <div id="hod-seznam" style="text-align:left;"></div>
         <button class="btn" style="background:#333;" onclick="hodnoceniNactiPrehled()">🔄 OBNOVIT</button>
+    </div>
+
+    <div id="boss-tab-tol" class="hidden">
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Tolerance vyhodnocení směn podle role. Při toleranci 20 % se až 20 % předepsaných kontrol směny promine, když je technik nenaskenuje: bez krácení za tyto body a počítá se jako splněné (procento, odměna i hodnocení). Promíjí se od nejlevnější kontroly. Zpoždění a kontroly po 2 h se netolerují. Platí od dne uložení, zpětně se nic nemění.</div>
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">AKTUÁLNÍ OBDOBÍ</h4>
+        <div style="display:flex; gap:8px; margin-bottom:10px;">
+            <button class="btn" id="tol-btn-ZIMA" style="flex:1; margin:0; padding:12px 4px; background:#333;" onclick="toleranceObdobi('ZIMA')">❄️ ZIMA</button>
+            <button class="btn" id="tol-btn-LETO" style="flex:1; margin:0; padding:12px 4px; background:#333;" onclick="toleranceObdobi('LETO')">☀️ LÉTO</button>
+        </div>
+        <div id="tol-formular" style="text-align:left;"></div>
+        <button class="btn" style="background:#1a5c27;" onclick="toleranceUloz()">💾 ULOŽIT</button>
+        <div id="tol-stav" style="font-size:13px; color:#9cc9e8; text-align:left; margin-top:6px;"></div>
     </div>
 
     <div id="boss-tab-zar" class="hidden">
@@ -753,6 +766,9 @@
         document.getElementById('boss-tab-osob').classList.toggle('hidden', t !== 'osob');
         document.getElementById('boss-tab-zav').classList.toggle('hidden', t !== 'zav');
         document.getElementById('boss-tab-hod').classList.toggle('hidden', t !== 'hod');
+        document.getElementById('boss-tab-tol').classList.toggle('hidden', t !== 'tol');
+        document.getElementById('boss-tab-btn-tol').style.background = (t === 'tol') ? 'var(--primary)' : '#333';
+        if (t === 'tol') toleranceNacti();
         document.getElementById('boss-tab-btn-hod').style.background = (t === 'hod') ? 'var(--primary)' : '#333';
         if (t === 'hod') hodnoceniNactiPrehled();
         document.getElementById('boss-tab-btn-osob').style.background = (t === 'osob') ? 'var(--primary)' : '#333';
@@ -2058,6 +2074,48 @@
         document.getElementById('profil-ikona').style.display = 'block';
         profilNacti();
         setInterval(profilNacti, 10 * 60 * 1000);
+    }
+    // ===== Tolerance vyhodnocení (Zima / Léto, po rolích) =====
+    let tolData = null;
+    function toleranceVykresli() {
+        if (!tolData) return;
+        ['ZIMA', 'LETO'].forEach(s => { const b = document.getElementById('tol-btn-' + s); if (b) b.style.background = (tolData.sezona === s) ? 'var(--primary)' : '#333'; });
+        document.getElementById('tol-formular').innerHTML = ['ZIMA', 'LETO'].map(s => '<h4 style="margin:12px 0 5px; color:#ccc; border-bottom:1px solid #444; padding-bottom:4px;">' + (s === 'ZIMA' ? '❄️ TOLERANCE V ZIMĚ' : '☀️ TOLERANCE V LÉTĚ') + (tolData.sezona === s ? ' (platí teď)' : '') + '</h4>'
+            + tolData.klice.map(k => '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;"><div style="flex:1; font-size:14px;">' + escapeHtml(tolData.nazvy[k]) + '</div>'
+                + '<input type="number" inputmode="numeric" min="0" max="' + tolData.max + '" step="1" id="tol-' + s + '-' + tolKlicId(k) + '" value="' + (tolData.hodnoty[s][k] || 0) + '" style="width:70px; margin:0; text-align:right;"> <span>%</span></div>').join('')).join('');
+    }
+    function tolKlicId(k) { return String(tolData.klice.indexOf(k)); }
+    async function toleranceNacti() {
+        const st = document.getElementById('tol-stav');
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'tolerance_get', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status !== 'OK') { st.textContent = d.status === 'UNAUTHORIZED' ? 'Server tuto funkci nezná. Nahraj nový Code.gs.' : 'Chyba: ' + d.status; return; }
+            tolData = d.tolerance; toleranceVykresli();
+            st.textContent = tolData.od ? 'Naposledy uloženo s platností od ' + tolData.od.substr(6, 2) + '. ' + tolData.od.substr(4, 2) + '. ' + tolData.od.substr(0, 4) + '.' : 'Zatím nenastaveno (všude 0 %).';
+        } catch (e) { st.textContent = 'Chyba: ' + chybaText(e); }
+    }
+    function toleranceCti() {
+        const hod = { ZIMA: {}, LETO: {} };
+        tolData.klice.forEach(k => ['ZIMA', 'LETO'].forEach(s => {
+            const el = document.getElementById('tol-' + s + '-' + tolKlicId(k));
+            hod[s][k] = Math.max(0, Math.min(tolData.max, Math.floor(Number(el ? el.value : 0) || 0)));
+        }));
+        return hod;
+    }
+    function toleranceObdobi(s) { if (!tolData) return; tolData.hodnoty = toleranceCti(); tolData.sezona = s; toleranceVykresli(); document.getElementById('tol-stav').textContent = 'Období přepnuto na ' + (s === 'ZIMA' ? 'ZIMU' : 'LÉTO') + ', ale zatím neuloženo. Klepni na ULOŽIT.'; }
+    async function toleranceUloz() {
+        if (!tolData) return;
+        const hod = toleranceCti(), st = document.getElementById('tol-stav');
+        const radky = tolData.klice.map(k => '  ' + tolData.nazvy[k] + ': ' + hod[tolData.sezona][k] + ' %').join('\n');
+        if (!confirm('Uložit nastavení? Platí od dnešní směny (zpětně se nic nemění).\n\nPlatí teď: ' + (tolData.sezona === 'ZIMA' ? 'ZIMA' : 'LÉTO') + '\n' + radky)) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'tolerance_set', sezona: tolData.sezona, hodnoty: hod, technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status !== 'OK') { st.textContent = 'Nepodařilo se uložit (' + d.status + ').'; return; }
+            tolData = d.tolerance; toleranceVykresli(); playOk();
+            st.textContent = 'Uloženo. Platí od dneška.';
+        } catch (e) { st.textContent = 'Chyba: ' + chybaText(e); }
     }
     async function hodnoceniNactiPrehled() {
         const box = document.getElementById('hod-seznam');
