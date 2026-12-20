@@ -81,7 +81,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.56.2 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.57.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -1453,26 +1453,98 @@
         document.getElementById('pocasi-modal').style.display = 'none';
         if (pocasiVystraha) pocasiVykresli(pocasiVystraha);
     }
+    // Záloha: kdyby server výstrahu neposlal (např. neběží automatická kontrola), telefon si předpověď stáhne sám a vyhodnotí ji stejnými pravidly.
+    const P_VITR_KMH = 15, P_VITR_SILNY_KMH = 50, P_VITR_KRITICKY_KMH = 70, P_DEST_HOD_MM = 10, P_DEST_HOD_SILNY_MM = 20, P_DEST_SUMA_MM = 25, P_DEST_SUMA_SILNY_MM = 50;
+    function pocasiVyhodnotKlient(hodiny) {
+      // hodiny: [{cas:"2026-12-17T23:00", srazky:mm, narazy:km/h, kod:WMO}] - jen sledovaný horizont. Vrací seznam výstrah.
+      var vystup = [];
+      var ledOd = null, ledSilna = false;
+      var bouriOd = null, bouriKrupy = false, maxVitr = 0, vitrOd = null, maxDest = 0, destOd = null, suma = 0;
+      hodiny.forEach(function (h) {
+        var hh = String(h.cas).substring(11, 16);
+        if (h.kod === 95 || h.kod === 96 || h.kod === 99) {
+          if (bouriOd === null) bouriOd = hh;
+          if (h.kod === 96 || h.kod === 99) bouriKrupy = true;
+        }
+        if (h.kod === 56 || h.kod === 57 || h.kod === 66 || h.kod === 67) {   // mrznoucí mrholení / mrznoucí déšť = ledovka
+          if (ledOd === null) ledOd = hh;
+          if (h.kod === 57 || h.kod === 67) ledSilna = true;
+        }
+        if (h.narazy > maxVitr) { maxVitr = h.narazy; }
+        if (h.narazy >= P_VITR_KMH && vitrOd === null) vitrOd = hh;
+        if (h.srazky > maxDest) { maxDest = h.srazky; }
+        if (h.srazky >= P_DEST_HOD_MM && destOd === null) destOd = hh;
+        suma += h.srazky || 0;
+      });
+      if (bouriOd !== null) {
+        vystup.push({typ: "BOURKA", stupen: bouriKrupy ? 2 : 1, od: bouriOd,
+          text: "Bouřka" + (bouriKrupy ? " (možné krupobití)" : "") + " od " + bouriOd});
+      }
+      if (ledOd !== null) {
+        vystup.push({typ: "LEDOVKA", stupen: ledSilna ? 2 : 1, od: ledOd,
+          text: "Ledovka (mrznoucí déšť nebo mrholení)" + (ledSilna ? ", silná" : "") + " od " + ledOd});
+      }
+      if (maxDest >= P_DEST_HOD_MM || suma >= P_DEST_SUMA_MM) {
+        var stD = (maxDest >= P_DEST_HOD_SILNY_MM || suma >= P_DEST_SUMA_SILNY_MM) ? 2 : 1;
+        vystup.push({typ: "DEST", stupen: stD, od: destOd || String(hodiny[0].cas).substring(11, 16),
+          text: "Silný déšť: až " + Math.round(maxDest * 10) / 10 + " mm za hodinu, celkem " + Math.round(suma * 10) / 10 + " mm za " + hodiny.length + " h"});
+      }
+      if (maxVitr >= P_VITR_KMH) {
+        var stV = maxVitr >= P_VITR_KRITICKY_KMH ? 3 : (maxVitr >= P_VITR_SILNY_KMH ? 2 : 1);
+        vystup.push({typ: "VITR", stupen: stV, od: vitrOd,
+          text: (stV === 3 ? "KRITICKÝ vítr" : (stV === 2 ? "Silný vítr" : "Mírný vítr")) + ": nárazy až " + Math.round(maxVitr) + " km/h od " + vitrOd + " (riziko výpadků elektřiny)"});
+      }
+      return vystup;
+    }
+    let pocasiVlastniCache = { t: 0, v: null };
+    async function pocasiVlastni() {   // vrací výstrahu, null (nic se nehlásí) nebo undefined (stažení selhalo)
+        if (Date.now() - pocasiVlastniCache.t < 10 * 60000) return pocasiVlastniCache.v;
+        try {
+            const url = 'https://api.open-meteo.com/v1/forecast?latitude=48.9041&longitude=16.5751&hourly=precipitation,wind_gusts_10m,weather_code&forecast_hours=3&timezone=Europe%2FPrague&wind_speed_unit=kmh';
+            const r = await fetchWithTimeout(url, {}, 12000);
+            const j = await r.json();
+            const hr = j && j.hourly;
+            if (!hr || !hr.time || !hr.time.length) return undefined;
+            const hodiny = hr.time.map((t, i) => ({ cas: t, srazky: Number(hr.precipitation[i]) || 0, narazy: Number(hr.wind_gusts_10m[i]) || 0, kod: Number(hr.weather_code[i]) }));
+            const nove = pocasiVyhodnotKlient(hodiny);
+            let v = null;
+            if (nove.length) {
+                const sig = nove.map(p => p.typ + ':' + p.stupen).sort().join(',');
+                let ulozeno = null;
+                try { ulozeno = JSON.parse(localStorage.getItem('aqm_pocasi_klient') || 'null'); } catch (e) { ulozeno = null; }
+                if (!ulozeno || ulozeno.sig !== sig) { ulozeno = { sig: sig, id: 'K' + Date.now(), vytvoreno: Date.now() }; try { localStorage.setItem('aqm_pocasi_klient', JSON.stringify(ulozeno)); } catch (e) {} }
+                v = { id: ulozeno.id, polozky: nove, pokyn: 'Zvaž nutná opatření (uvedení KGJ do provozu atd.).', vytvoreno: ulozeno.vytvoreno };
+            } else { try { localStorage.removeItem('aqm_pocasi_klient'); } catch (e) {} }
+            pocasiVlastniCache = { t: Date.now(), v: v };
+            return v;
+        } catch (e) { return undefined; }
+    }
     async function pocasiZkontroluj() {
         if (!tech || !navigator.onLine) return;
+        let v = null, serverOk = false;
         try {
             const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'get_weather_alert', technician: tech, pin: authPin }) }, 15000);
             const d = await r.json();
-            if (d.status !== 'OK') return;
-            const v = d.vystraha;
-            if (!v || !v.polozky || !v.polozky.length) {
-                pocasiVystraha = null; pocasiZastavZvuk();
-                document.getElementById('pocasi-pruh').style.display = 'none';
-                document.getElementById('pocasi-modal').style.display = 'none';
-                return;
-            }
-            pocasiVystraha = v;
-            pocasiVykresli(v);
-            document.getElementById('pocasi-pruh').style.display = 'block';
-            const otevrene = document.getElementById('pocasi-modal').style.display === 'flex';
-            if (pocasiAckId() !== v.id && (!otevrene || pocasiPosledniId !== v.id)) { document.getElementById('pocasi-modal').style.display = 'flex'; pocasiZvuk(); }
-            pocasiPosledniId = v.id;
+            if (d.status === 'OK') { serverOk = true; v = d.vystraha; }
         } catch (e) {}
+        if (!v || !v.polozky || !v.polozky.length) {
+            const vlastni = await pocasiVlastni();
+            if (vlastni) v = vlastni;
+            else if (vlastni === undefined && !serverOk) return;   // nepodařilo se zjistit nic: stav se nemění
+            else v = null;
+        }
+        if (!v || !v.polozky || !v.polozky.length) {
+            pocasiVystraha = null; pocasiZastavZvuk();
+            document.getElementById('pocasi-pruh').style.display = 'none';
+            document.getElementById('pocasi-modal').style.display = 'none';
+            return;
+        }
+        pocasiVystraha = v;
+        pocasiVykresli(v);
+        document.getElementById('pocasi-pruh').style.display = 'block';
+        const otevrene = document.getElementById('pocasi-modal').style.display === 'flex';
+        if (pocasiAckId() !== v.id && (!otevrene || pocasiPosledniId !== v.id)) { document.getElementById('pocasi-modal').style.display = 'flex'; pocasiZvuk(); }
+        pocasiPosledniId = v.id;
     }
     function pocasiSpust() {
         if (pocasiSpusteno) return;
