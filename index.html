@@ -28,6 +28,7 @@
         #flash-ok { background: var(--success); } #flash-error { background: var(--danger); }
         .btn { border: none; font-weight: bold; width: 100%; padding: 18px; font-size: 17px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; color: white; cursor: pointer; border-radius: 4px; }
         @keyframes pocasi-blik { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.25; transform: scale(1.25); } 100% { opacity: 1; transform: scale(1); } }
+        @keyframes odhlas-vse-pohyb { 0% { background-position: 0% 0; } 100% { background-position: 200% 0; } }
         .pocasi-blika { animation: pocasi-blik 0.9s infinite; }
         @keyframes cin-blink { 0% { opacity: 1; } 50% { opacity: 0.35; } 100% { opacity: 1; } }
         .cin-blink { animation: cin-blink 0.9s infinite; }
@@ -81,7 +82,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.57.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.58.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -92,7 +93,8 @@
 </div>
 
 <div class="card hidden" id="boss-card">
-    <h3 style="color:var(--success); margin-top:0;">⭐ PANEL VEDOUCÍHO</h3>
+    <h3 id="boss-nadpis" style="color:var(--success); margin-top:0; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;" ontouchstart="bossNadpisStart()" ontouchend="bossNadpisStop()" ontouchcancel="bossNadpisStop()" onmousedown="bossNadpisStart()" onmouseup="bossNadpisStop()" onmouseleave="bossNadpisStop()" oncontextmenu="return false;">⭐ PANEL VEDOUCÍHO</h3>
+    <button id="btn-odhlas-vse" class="btn hidden" style="background:linear-gradient(90deg,#ff1744,#ff9100,#ff1744); background-size:200% 100%; animation:odhlas-vse-pohyb 1.5s linear infinite; color:#000; font-weight:bold; font-size:16px; border:3px solid #000; margin-bottom:15px;" onclick="odhlasVsechny()">🔥 ODHLÁSIT VŠECHNY + NOVÁ VERZE 🔥</button>
 
     <button class="btn btn-hold" style="background:#b71c1c; color:#fff; border:2px solid #ff5252; font-size:16px; margin-bottom:15px;" ontouchstart="startHold(event, 'VYPADEK_EL', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'VYPADEK_EL', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress" id="prog-vypadek"></div>⚡ VÝPADEK EL. ENERGIE (drž 3 s)</button>
 
@@ -1525,7 +1527,7 @@
         try {
             const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'get_weather_alert', technician: tech, pin: authPin }) }, 15000);
             const d = await r.json();
-            if (d.status === 'OK') { serverOk = true; v = d.vystraha; }
+            if (d.status === 'OK') { serverOk = true; v = d.vystraha; try { odhlaseniVynuceneZkontroluj(d.odhlasitTs); } catch (e) {} }
         } catch (e) {}
         if (!v || !v.polozky || !v.polozky.length) {
             const vlastni = await pocasiVlastni();
@@ -2359,6 +2361,50 @@
     function hlaskyUkazkaZavri() {
         try { localStorage.setItem('aqm_hlasky_ukazka', '1'); } catch (e) {}
         document.getElementById('hlasky-ukazka').style.display = 'none';
+    }
+
+
+    // ===== Skryté tlačítko vedoucího: odhlásit všechny a vynutit nejnovější verzi =====
+    // Aktivace: podržet nápis „PANEL VEDOUCÍHO“ 5 vteřin. Tlačítko je vidět 60 vteřin. Schválená zařízení zůstávají uložená (mění se jen přihlášení).
+    let bossDrzTimer = null, bossTlacitkoTimer = null;
+    function bossNadpisStart() { bossNadpisStop(); bossDrzTimer = setTimeout(() => { bossDrzTimer = null; odhlasVsechnyUkaz(); }, 5000); }
+    function bossNadpisStop() { if (bossDrzTimer) { clearTimeout(bossDrzTimer); bossDrzTimer = null; } }
+    function odhlasVsechnyUkaz() {
+        const b = document.getElementById('btn-odhlas-vse');
+        if (!b) return;
+        b.classList.remove('hidden');
+        try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) {}
+        clearTimeout(bossTlacitkoTimer);
+        bossTlacitkoTimer = setTimeout(() => b.classList.add('hidden'), 60000);
+    }
+    async function odhlasVsechny() {
+        if (!confirm('Odhlásit VŠECHNY přihlášené (do minuty) a donutit telefony načíst nejnovější verzi?\n\nSchválená zařízení zůstanou uložená, jen se budou muset znovu přihlásit PINem.')) return;
+        const b = document.getElementById('btn-odhlas-vse');
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'force_logout_all', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK' && d.ts) {
+                try { localStorage.setItem('aqm_odhlas_ts', String(d.ts)); } catch (e) {}   // sebe neodhlašuju
+                b.classList.add('hidden'); clearTimeout(bossTlacitkoTimer);
+                alert('Hotovo. Všichni přihlášení se odhlásí do minuty a načtou nejnovější verzi. Zařízení zůstávají schválená.');
+            } else if (d.status === 'OK') { playErr(); alert(STARY_SERVER); }
+            else { playErr(); alert('Nepovedlo se. Zkus to znovu.'); }
+        } catch (e) { playErr(); alert('Bez připojení. Zkus to znovu.'); }
+    }
+    // Volá se při každém dotazu na počasí (každou minutu): když vedoucí stiskl tlačítko, odhlásí se i tento telefon a vynutí novou verzi.
+    function odhlaseniVynuceneZkontroluj(ts) {
+        ts = Number(ts) || 0;
+        let h = null;
+        try { h = localStorage.getItem('aqm_odhlas_ts'); } catch (e) { return; }
+        if (h === null) { try { localStorage.setItem('aqm_odhlas_ts', String(ts)); } catch (e) {} return; }   // první dotaz na tomto telefonu: jen si zapamatuju stav
+        if (ts <= Number(h)) return;
+        try { localStorage.setItem('aqm_odhlas_ts', String(ts)); localStorage.removeItem('aqm_session'); localStorage.removeItem('aqm_vykonavatel'); } catch (e) {}
+        vynucenaNovaVerze();
+    }
+    async function vynucenaNovaVerze() {
+        try { if (navigator.serviceWorker) { const reg = await navigator.serviceWorker.getRegistrations(); for (const r of reg) await r.unregister(); } } catch (e) {}
+        try { if (window.caches) { const ks = await caches.keys(); for (const k of ks) await caches.delete(k); } } catch (e) {}
+        location.replace(location.pathname + '?v=' + Date.now());
     }
 
     // ===== Zeptej se 🧌 =====
