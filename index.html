@@ -80,7 +80,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.52.1 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.53.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -189,7 +189,7 @@
         </div>
         <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Noční směna patří ke dni, kdy začala (19:00). Vyhodnocení je z posledního spuštění vyhodnocení obchůzek.</div>
         <div id="shifts-list" style="text-align:left;"></div>
-        <div id="shifts-detail" style="display:none; text-align:left; background:#111; padding:10px; border-radius:4px; margin-top:10px; font-size:13px; white-space:pre-wrap; word-break:break-word; line-height:1.45; max-height:480px; overflow-y:auto;"></div>
+        <div id="shifts-detail" style="display:none; text-align:left; background:#111; padding:10px; border-radius:4px; margin-top:10px; font-size:13px; word-break:break-word; line-height:1.45; max-height:480px; overflow-y:auto;"></div>
     </div>
 
     <div id="boss-tab-osob" class="hidden">
@@ -375,10 +375,11 @@
     <div style="background:#1e1e1e; border:2px solid #555; border-radius:12px; padding:20px; width:100%; max-width:420px; text-align:center; box-sizing:border-box;">
         <div id="profil-jmeno" style="color:#aaa; font-size:15px; margin-bottom:6px;"></div>
         <div id="profil-smajlik" style="font-size:72px; line-height:1.1;">👤</div>
+        <div id="profil-procenta" style="display:none; color:#fff; font-size:40px; font-weight:bold; line-height:1.1; margin-top:4px;"></div>
         <div id="profil-mesic" style="color:#888; font-size:13px; margin:8px 0;"></div>
         <div id="profil-text" style="color:#fff; font-size:19px; line-height:1.4; margin:10px 0 14px;"></div>
         <div style="background:#333; border-radius:6px; height:10px; overflow:hidden; margin-bottom:14px;"><div id="profil-pruh" style="height:100%; width:0%; background:#666;"></div></div>
-        <div id="profil-minuly" style="color:#aaa; font-size:14px; line-height:1.4; margin-bottom:14px; padding-top:10px; border-top:1px solid #333;"></div>
+        <div id="profil-minuly" style="white-space:pre-line; color:#aaa; font-size:14px; line-height:1.4; margin-bottom:14px; padding-top:10px; border-top:1px solid #333;"></div>
         <div id="profil-testr" style="display:none; margin-bottom:12px; font-size:12px; color:#888;"></div>
         <button class="btn" style="background:#333; margin:0;" onclick="profilZavri()">ZAVŘÍT</button>
     </div>
@@ -821,11 +822,29 @@
             list.innerHTML = html;
         } catch (e) { list.innerHTML = '<div style="color:var(--danger);">Chyba spojení.</div>'; }
     }
+    // Vyhodnocení směny pro vedoucí: podstatné tučně (procenta, částky, minuty), prohřešky (řádky se značkou ►) v rámečku i s odrážkami pod nimi.
+    function vyhodnoceniHtml(nadpis, text) {
+        const tucne = s => escapeHtml(s).replace(/\d+(?:,\d+)?\s?(?:%|Kč|min)/g, m => '<b style="color:#fff;">' + m + '</b>');
+        let out = '<div style="font-weight:bold; color:#fff; margin-bottom:8px;">' + escapeHtml(nadpis) + '</div>';
+        const radky = String(text).split('\n');
+        let box = null;
+        const zavriBox = () => { if (box !== null) { out += '<div style="border:2px solid #fff; border-radius:4px; padding:6px 8px; margin:6px 0;">' + box + '</div>'; box = null; } };
+        radky.forEach(r => {
+            const odrazka = /^\s{2,}/.test(r);
+            if (/^► /.test(r)) { zavriBox(); box = '<div style="font-weight:bold; color:#fff;">' + tucne(r.replace(/^► /, '')) + '</div>'; return; }
+            if (odrazka && box !== null) { box += '<div style="color:#ddd; white-space:pre-wrap;">' + escapeHtml(r) + '</div>'; return; }
+            zavriBox();
+            if (/^(KRÁCENÍ|ODMĚNA|═══)/.test(r)) out += '<div style="font-weight:bold; color:#fff; margin-top:4px;">' + tucne(r) + '</div>';
+            else out += '<div style="color:#bbb; white-space:pre-wrap;">' + tucne(r) + '</div>';
+        });
+        zavriBox();
+        return out;
+    }
     function showShiftDetail(i) {
         const x = shiftsData[i];
         const det = document.getElementById('shifts-detail');
         if (!x) return;
-        det.textContent = x.technician + ' – ' + (x.type === 'D' ? 'denní' : 'noční') + ' směna\n\n' + String(x.text || '').split('  |  ').join('\n');
+        det.innerHTML = vyhodnoceniHtml(x.technician + ' – ' + (x.type === 'D' ? 'denní' : 'noční') + ' směna', String(x.text || '').split('  |  ').join('\n'));
         det.style.display = 'block';
         det.scrollTop = 0;
         det.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1989,11 +2008,12 @@
     let profilData = null;
     // Smajlík a pruh se řídí průběžným procentem (běžící směna, jinak poslední dokončená). Text vyhodnocení se ukáže až po skončení směny
     // a za celý minulý měsíc; během směny jen smajlík.
-    function profilVykresli(pct, popisek, ukazDemo, textSmeny, textMesice) {
+    function profilVykresli(pct, popisek, ukazDemo, textSmeny, textMesice, procentaText) {
         const v = hodVzhled(pct);
         document.getElementById('profil-jmeno').textContent = tech;
         document.getElementById('profil-smajlik').textContent = v.ikona;
         document.getElementById('profil-mesic').textContent = popisek || '';
+        const pp = document.getElementById('profil-procenta'); pp.textContent = procentaText || ''; pp.style.display = procentaText ? 'block' : 'none'; if (procentaText) pp.style.color = v.barva;
         document.getElementById('profil-text').textContent = textSmeny || '';
         const pruh = document.getElementById('profil-pruh');
         pruh.style.width = (pct === null || pct === undefined ? 0 : Math.max(3, pct)) + '%'; pruh.style.background = v.barva;
@@ -2002,7 +2022,7 @@
         const tb = document.getElementById('profil-testr');
         if (ukazDemo) {
             tb.style.display = 'block';
-            tb.innerHTML = 'Zkušební náhled (jen Testr):<br>' + [100, 95, 85, 75, 65, 55, 45, 35, 25, 10].map(p => '<button class="btn" style="display:inline-block; width:auto; margin:3px; padding:6px 10px; background:#333; font-size:13px;" onclick="profilVykresli(' + p + ', \'Ukázka\', true, hodText(' + p + ', tech), \'Minulý měsíc (ukázka): \' + hodText(' + p + ', tech))">' + p + '</button>').join('');
+            tb.innerHTML = 'Zkušební náhled (jen Testr):<br>' + [100, 95, 85, 75, 65, 55, 45, 35, 25, 10].map(p => '<button class="btn" style="display:inline-block; width:auto; margin:3px; padding:6px 10px; background:#333; font-size:13px;" onclick="profilVykresli(' + p + ', \'Ukázka\', true, hodText(' + p + ', tech), \'Minulý měsíc (ukázka): \' + \'' + p + ' %\' + \' – \' + hodText(' + p + ', tech), \'' + p + ' %\')">' + p + '</button>').join('');
         } else tb.style.display = 'none';
     }
     async function profilNacti() {
@@ -2018,16 +2038,17 @@
     }
     function profilOtevri() {
         const d = profilData || {}, z = d.ziva || {}, sm = d.smena || {}, me = d.mesic || {};
-        let popisek = '', text = '', mesicText = '';
+        let popisek = '', text = '', mesicText = '', procenta = '';
         if (d.bezi) {
             popisek = 'Právě probíhá: ' + z.nazev + ' (průběžně)';
             text = 'Vyhodnocení bude po skončení směny.';
         } else {
             popisek = sm.data ? ('Vyhodnocení: ' + sm.nazev) : '';
             text = sm.data ? hodText(sm.procento, tech) : 'Hodnocení zatím není k dispozici.';
-            mesicText = me.data ? ('Minulý měsíc (' + me.nazev + '): ' + hodText(me.procento, tech)) : '';
+            procenta = sm.data ? (sm.procento + ' %') : '';
+            mesicText = me.data ? ('Minulý měsíc (' + me.nazev + '): ' + me.procento + ' %' + String.fromCharCode(10) + hodText(me.procento, tech)) : '';
         }
-        profilVykresli(z.data ? z.procento : null, popisek, tech === TESTR_JMENO, text, mesicText);
+        profilVykresli(z.data ? z.procento : null, popisek, tech === TESTR_JMENO, text, mesicText, procenta);
         document.getElementById('profil-modal').style.display = 'flex';
         profilNacti();
     }
