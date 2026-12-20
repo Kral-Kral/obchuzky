@@ -66,6 +66,7 @@
     </style>
 </head>
 <body onclick="initAudio()" ontouchstart="initAudio()">
+<div id="svatek-pruh" class="card" style="display:none; margin-bottom:10px; padding:8px 10px; text-align:center;"></div>
 
 <div id="flash-ok"><svg width="120" height="120" fill="white" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg></div>
 <div id="flash-error"><svg width="120" height="120" fill="white" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></div>
@@ -80,7 +81,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.55.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.56.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -2136,6 +2137,83 @@
                 + radek(p.predchoziNazev, t.predchozi) + radek(p.aktualniNazev + ' (zatím)', t.aktualni) + '</div>').join('');
         } catch (e) { box.innerHTML = '<div style="color:#f66;">Chyba: ' + escapeHtml(chybaText(e)) + '</div>'; }
     }
+
+
+    // ===== Svátek dnes a státní svátky (pruh úplně nahoře na všech obrazovkách) =====
+    // Jména: kalendář jmen 2026 (kurzy.cz); prázdné políčko = den bez jména (státní svátek).
+    const SVATKY_JMENA = [
+        '|Karina|Radmila, Radomil|Diana|Dalimil|Baltazar, Kašpar, Melichar|Vilma|Čestmír|Vladan|Břetislav|Bohdana|Pravoslav|Edita|Radovan|Alice|Ctirad|Drahoslav|Vladislav, Vladislava|Doubravka|Sebastián, Ilona|Běla|Slavomír, Slavomíra|Zdeněk|Milena|Miloš|Zora|Ingrid|Otýlie|Zdislava|Robin, Erna|Marika',
+        'Hynek|Nela|Blažej|Jarmila|Dobromila|Vanda|Veronika|Milada|Apolena|Mojmír|Božena|Slavěna, Slávka|Věnceslav, Věnceslava|Valentýn, Valentýna|Jiřina|Ljuba|Miloslava|Gizela|Patrik|Oldřich|Eleonora, Lenka|Petr|Svatopluk|Matyáš, Matěj|Liliana|Dorota|Alexandr|Lumír|Horymír',
+        'Bedřich, Bedřiška|Anežka|Kamil|Stela|Kazimír|Miroslav|Tomáš|Gabriela, Zoltán|Františka|Viktorie|Anděla|Řehoř|Růžena|Rút, Matylda|Ida|Herbert, Elena|Vlastimil, Vlastimila|Eduard|Josef, Josefa|Světlana|Radek|Leona|Ivona|Gabriel|Marián|Emanuel|Dita|Soňa|Taťána|Ernest, Arnošt|Kvido',
+        'Hugo|Erika|Richard|Ivana|Miroslava, Mirka|Vendula, Venuše|Heřman, Hermína|Ema|Dušan|Darja|Izabela|Julius|Aleš|Vincenc|Anastázie|Irena|Rudolf|Valérie|Rostislav|Marcela|Alexandra|Evženie|Vojtěch|Jiří|Marek|Oto|Jaroslav|Vlastislav|Robert|Blahoslav',
+        '|Zikmund|Alexej, Alex|Květoslav|Klaudie|Radoslav|Stanislav||Ctibor|Blažena|Svatava|Pankrác|Servác|Bonifác|Sofie, Žofie|Přemysl|Aneta|Nataša|Ivo|Zbyšek|Monika|Emil|Vladimír, Vladimíra|Vanesa, Jana|Viola|Filip|Valdemar|Vilém|Maxim, Maxmilián|Ferdinand|Kamila',
+        'Laura|Jarmil|Kevin, Tamara|Dalibor|Dobroslav, Dobroslava|Norbert|Slavoj, Iveta|Medard|Stanislava|Margita, Gita|Bruno|Antonie|Antonín|Herta, Roland|Vít|Zbyněk|Adolf|Milan, Milana|Leoš, Leo|Květuše, Květa|Alois, Aloisie|Pavla|Zdeňka|Jan|Ivan|Adrian, Adriana|Ladislav, Ladislava|Lubomír|Pavel, Petr|Šárka',
+        'Jaroslava|Patricie|Radomír, Radomíra|Prokop|Metoděj, Cyril||Bohuslava|Nora|Drahoslava, Drahuše|Amálie, Libuše|Helga, Olga|Bořek|Markéta|Karolína|Jindřich|Luboš|Martina|Drahomír, Drahomíra|Čeněk|Ilja|Vítězslav, Vítězslava|Magda, Magdaléna|Libor|Kristýna|Jakub|Anita, Anna|Věroslav|Alina, Viktor|Marta|Bořivoj|Ignác',
+        'Oskar|Gustav|Miluše|Dominik, Dominika|Kristián|Oldřiška|Lada|Soběslav|Roman|Vavřinec|Zuzana|Klára|Alena|Alan|Hana|Jáchym|Petra|Helena, Jelena|Ludvík|Bernard|Johana|Bohuslav|Sandra|Bartoloměj|Radim|Luděk|Otakar|Augustýn|Evelína|Vladěna|Pavlína',
+        'Samuel, Linda|Adéla|Bronislav, Bronislava|Jindřiška, Rozálie|Boris|Boleslav|Regína|Mariana|Daniela|Irma|Denis, Denisa|Marie|Lubor|Radka|Jolana|Ludmila, Lidmila|Naďa, Naděžda|Kryštof|Zita|Oleg|Matouš|Darina|Berta|Jaromír, Jaromíra|Zlata, Zlatuše|Andrea|Jonáš|Václav, Václava|Michal, Michael|Jeroným',
+        'Igor|Oliver, Olívie|Bohumil|František|Eliška|Hanuš|Justýna|Věra|Štefan, Sára|Marina|Andrej|Marcel|Renáta|Agáta|Tereza, Terezie|Havel, Galina|Hedvika|Lukáš|Michaela, Michala|Vendelín|Brigita|Sabina|Teodor|Nina|Beáta|Erik|Šarlota, Zoe||Sylva, Silvie|Tadeáš|Štěpánka',
+        'Felix|Tobiáš|Hubert|Karel, Karla|Miriam|Liběna|Saskie|Bohumír, Bohumíra|Bohdan|Evžen|Martin|Benedikt|Tibor|Sáva|Leopold|Otmar|Mahulena, Gertruda|Romana|Alžběta|Nikola|Albert|Cecílie|Klement|Emílie|Kateřina|Artur|Xenie|René|Zina|Ondřej',
+        'Iva|Blanka|Svatoslav|Barbora|Jitka|Mikuláš|Ambrož, Benjamín|Květoslava|Vratislav|Julie|Danuše, Dana|Simona|Lucie|Lýdie|Radan, Radana|Albína|Daniel|Miloslav|Ester|Dagmar|Natálie|Šimon|Vlasta|Eva, Adam||Štěpán|Žaneta|Bohumila|Judita|David|Silvestr'
+    ];
+    const SVATKY_HLASKY = [
+        'Makáš za plat rakouské uklízečky 💪',
+        'Ostatní grilují, ty hlídáš vodu 😎',
+        'Voda o svátcích neví, že je svátek 🏊',
+        'Svátek mají všichni, jen ne ty 😄',
+        'Dnes ti vlast dala volno, bazén ne 🙃'
+    ];
+    function velikonoce(rok) {   // neděle velikonoční (Meeus/Jones/Butcher)
+        const a = rok % 19, b = Math.floor(rok / 100), c = rok % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+        const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+        const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+        const mesic = Math.floor((h + l - 7 * m + 114) / 31), den = ((h + l - 7 * m + 114) % 31) + 1;
+        return { mesic: mesic, den: den };
+    }
+    function statniSvatekNazev(rok, mesic, den) {
+        const pevne = { '1.1': 'Nový rok', '1.5': 'Svátek práce', '8.5': 'Den vítězství', '5.7': 'Den slovanských věrozvěstů Cyrila a Metoděje',
+            '6.7': 'Den upálení mistra Jana Husa', '28.9': 'Den české státnosti', '28.10': 'Den vzniku samostatného československého státu',
+            '17.11': 'Den boje za svobodu a demokracii', '24.12': 'Štědrý den', '25.12': '1. svátek vánoční', '26.12': '2. svátek vánoční' };
+        if (pevne[den + '.' + mesic]) return pevne[den + '.' + mesic];
+        const v = velikonoce(rok), nedele = new Date(Date.UTC(rok, v.mesic - 1, v.den));
+        const kdy = Date.UTC(rok, mesic - 1, den), dny = Math.round((kdy - nedele.getTime()) / 86400000);
+        if (dny === -2) return 'Velký pátek';
+        if (dny === 1) return 'Velikonoční pondělí';
+        return '';
+    }
+    function svatekDnes(datum) {
+        let rok, mesic, den;
+        try {
+            const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Prague', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(datum || new Date());
+            p.forEach(x => { if (x.type === 'year') rok = +x.value; if (x.type === 'month') mesic = +x.value; if (x.type === 'day') den = +x.value; });
+        } catch (e) { const d = datum || new Date(); rok = d.getFullYear(); mesic = d.getMonth() + 1; den = d.getDate(); }
+        const jmeno = ((SVATKY_JMENA[mesic - 1] || '').split('|')[den - 1] || '').trim();
+        const statni = statniSvatekNazev(rok, mesic, den);
+        const hlaska = statni ? SVATKY_HLASKY[(mesic * 31 + den) % SVATKY_HLASKY.length] : '';
+        return { rok: rok, mesic: mesic, den: den, jmeno: jmeno, statni: statni, hlaska: hlaska };
+    }
+    function svatekPruhVykresli() {
+        const el = document.getElementById('svatek-pruh');
+        if (!el) return;
+        const s = svatekDnes();
+        const klic = s.rok + '-' + s.mesic + '-' + s.den;
+        if (el.dataset.klic === klic) return;
+        el.dataset.klic = klic;
+        const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        let h = '';
+        if (s.statni) {
+            h += '<div style="font-size:18px; font-weight:bold; color:#ffd54f;">🇨🇿 Dnes je státní svátek!! ' + esc(s.statni) + '</div>';
+            h += '<div style="font-size:15px; font-weight:bold; color:#fff; margin-top:3px;">' + esc(s.hlaska) + '</div>';
+            if (s.jmeno) h += '<div style="font-size:13px; color:#ccc; margin-top:3px;">🎂 Svátek má: ' + esc(s.jmeno) + '</div>';
+            el.style.border = '2px solid #ffd54f';
+        } else if (s.jmeno) {
+            h += '<div style="font-size:14px; color:#ddd;">🎂 Dnes má svátek: <b style="color:#fff;">' + esc(s.jmeno) + '</b></div>';
+            el.style.border = '1px solid #333';
+        }
+        el.innerHTML = h;
+        el.style.display = h ? 'block' : 'none';
+    }
+    svatekPruhVykresli();
+    setInterval(svatekPruhVykresli, 60000);
 
     // ===== Zeptej se 🧌 =====
     function aiOtevri() { document.getElementById('ai-modal').style.display = 'flex'; }
