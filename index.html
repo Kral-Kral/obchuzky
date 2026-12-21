@@ -30,6 +30,8 @@
         @keyframes pocasi-blik { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.25; transform: scale(1.25); } 100% { opacity: 1; transform: scale(1); } }
         @keyframes odhlas-vse-pohyb { 0% { background-position: 0% 0; } 100% { background-position: 200% 0; } }
         .pocasi-blika { animation: pocasi-blik 0.9s infinite; }
+        @keyframes vypadek-blik { 0% { background: #b71c1c; } 50% { background: #2a0000; } 100% { background: #b71c1c; } }
+        @keyframes vypadek-pruh-blik { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
         @keyframes cin-blink { 0% { opacity: 1; } 50% { opacity: 0.35; } 100% { opacity: 1; } }
         .cin-blink { animation: cin-blink 0.9s infinite; }
         .btn-hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -83,7 +85,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.60.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.62.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -134,7 +136,7 @@
 
     <div id="boss-tab-msg" class="hidden">
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">📣 RYCHLÁ ZPRÁVA</h4>
-        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Přijde do aplikace všem vybraným, kdo jsou přihlášení na aktuální směně (den 7:00–19:00, noc 19:00–7:00), a do Telegramu skupině vybrané role (technolog hl. strojovny, Wellness, Nový areál, Údržba).</div>
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Přijde do aplikace všem vybraným, kdo jsou přihlášení na aktuální směně (den 7:00–19:00, noc 19:00–7:00), a do Telegramu skupině vybrané role (technolog hl. strojovny, Wellness, Nový areál, Údržba). Zpráva pro všechny nebo pro roli zmizí 3 hodiny po odeslání. Zpráva konkrétnímu člověku mu zůstane do konce směny a jde na Telegram jen jemu, když je přihlášený (u Údržby tomu, kdo skenuje).</div>
         <div class="tech-grid" id="zprava-cile">
             <label class="tech-item"><input type="checkbox" name="zprava-cil" value="VSICHNI" onchange="zpravaCileZmena(this)"> 👥 VŠICHNI</label>
             <label class="tech-item"><input type="checkbox" name="zprava-cil" value="JMENO:Král" onchange="zpravaCileZmena(this)"> Král</label>
@@ -146,6 +148,8 @@
             <label class="tech-item"><input type="checkbox" name="zprava-cil" value="ROLE:Technolog Nový areál" onchange="zpravaCileZmena(this)"> Technolog Nový areál</label>
             <label class="tech-item"><input type="checkbox" name="zprava-cil" value="ROLE:Údržba" onchange="zpravaCileZmena(this)"> Údržba</label>
         </div>
+        <div style="font-size:13px; color:#aaa; text-align:left; margin:8px 0 3px;">Konkrétní lidé (zpráva jim zůstane do konce směny):</div>
+        <div class="tech-grid" id="zprava-jmena"></div>
         <textarea id="zprava-text" style="min-height:110px;" maxlength="500" placeholder="Text zprávy..."></textarea>
         <button id="btn-zprava" class="btn" style="background:#b71c1c;" onclick="zpravaOdeslat()">📣 ODESLAT ZPRÁVU</button>
         <h4 style="margin:18px 0 5px; text-align:left; color:#ccc;">👁 KDO PŘEČETL (tato směna)</h4>
@@ -254,7 +258,7 @@
 
     <div id="boss-tab-loc" class="hidden">
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🟢 ONLINE TECHNICI</h4>
-        <div id="online-list" style="text-align:left; background:#111; padding:8px; border-radius:4px; margin-bottom:15px; font-size:13px; max-height:180px; overflow-y:auto;"></div>
+        <div id="online-list" style="text-align:left; background:#111; padding:8px; border-radius:4px; margin-bottom:15px; font-size:13px; max-height:420px; overflow-y:auto;"></div>
 
     </div>
 
@@ -409,6 +413,16 @@
         <div id="profil-testr" style="display:none; margin-bottom:12px; font-size:12px; color:#888;"></div>
         <button class="btn" style="background:#333; margin:0;" onclick="profilZavri()">ZAVŘÍT</button>
     </div>
+</div>
+<div id="vypadek-pruh" onclick="vypadekOtevri()" style="display:none; position:fixed; top:calc(env(safe-area-inset-top, 0px) + 4px); left:6px; z-index:3950; background:#d50000; color:#fff; font-weight:bold; font-size:15px; line-height:1; padding:6px 10px; border-radius:12px; animation: vypadek-pruh-blik 0.9s infinite;">⚡ VÝPADEK EL.</div>
+<div id="vypadek-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:4100; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:20px; box-sizing:border-box; animation: vypadek-blik 0.9s infinite;">
+    <div style="font-size:70px;">⚡</div>
+    <div style="color:#fff; font-weight:bold; font-size:34px; margin-bottom:12px;">VÝPADEK ELEKTŘINY</div>
+    <div style="color:#fff; font-weight:bold; font-size:26px; margin-bottom:14px;">SRAZ V KOTELNĚ IHNED!!</div>
+    <div id="vypadek-info" style="color:#ffcdd2; font-size:15px; margin-bottom:26px;"></div>
+    <button class="btn" style="background:#fff; color:#b71c1c; font-weight:bold;" onclick="vypadekPotvrd()">ROZUMÍM</button>
+    <button id="vypadek-konec" class="btn" style="display:none; background:#1b5e20; color:#fff; margin-top:10px;" onclick="vypadekUkonci()">✅ UKONČIT VÝPADEK</button>
+    <div style="color:#ffcdd2; font-size:12px; margin-top:12px;">Okno zůstane blikat, dokud výpadek někdo z vedoucích neukončí.</div>
 </div>
 <div id="pocasi-pruh" onclick="pocasiOtevri()" style="display:none; position:fixed; top:calc(env(safe-area-inset-top, 0px) + 4px); right:6px; z-index:3900; background:#ff9800; color:#000; font-weight:bold; font-size:15px; line-height:1; padding:5px 10px; border-radius:16px; box-shadow:0 1px 4px rgba(0,0,0,0.6); cursor:pointer; opacity:0.92;">⚠️</div>
 <div id="pocasi-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.97); z-index:4000; flex-direction:column; padding:20px; box-sizing:border-box; overflow-y:auto;">
@@ -1040,6 +1054,10 @@
                     grid.innerHTML += `<label class="tech-item"><input type="checkbox" name="target-tech" value="${escapeHtml(name)}"> ${escapeHtml(name)}</label>`;
                 });
                 try { osobNaplnJmena(seznam); } catch (e) {}
+                try {
+                    const gz = document.getElementById('zprava-jmena');
+                    if (gz) gz.innerHTML = seznam.map(name => `<label class="tech-item"><input type="checkbox" name="zprava-cil" value="JMENO:${escapeHtml(name)}" onchange="zpravaCileZmena(this)"> ${escapeHtml(name)}</label>`).join('');
+                } catch (e) {}
             };
             let ulozenySeznam = [];
             try { ulozenySeznam = JSON.parse(localStorage.getItem('aqm_techlist') || '[]') || []; } catch (e) { ulozenySeznam = []; }
@@ -1532,13 +1550,54 @@
             return v;
         } catch (e) { return undefined; }
     }
+    // ---------- VÝPADEK ELEKTŘINY: blikající okno u všech, dokud ho vedoucí neukončí ----------
+    let vypadekStav = null, vypadekZvukT = null;
+    function vypadekZastavZvuk() { if (vypadekZvukT) { clearInterval(vypadekZvukT); vypadekZvukT = null; } }
+    function vypadekZvuk() {
+        vypadekZastavZvuk();
+        let n = 0;
+        const hraj = () => { try { playAlarmSound(); } catch (e) {} try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {} if (++n >= 40) vypadekZastavZvuk(); };
+        hraj(); vypadekZvukT = setInterval(hraj, 2000);
+    }
+    function vypadekAckId() { try { return localStorage.getItem('aqm_vypadek_ack') || ''; } catch (e) { return ''; } }
+    function vypadekZpracuj(v) {
+        const pruh = document.getElementById('vypadek-pruh'), modal = document.getElementById('vypadek-modal');
+        if (!v || !v.id) {
+            vypadekStav = null; vypadekZastavZvuk();
+            pruh.style.display = 'none'; modal.style.display = 'none';
+            return;
+        }
+        const novy = !vypadekStav || vypadekStav.id !== v.id;
+        vypadekStav = v;
+        pruh.style.display = 'block';
+        const kdy = v.ts ? new Date(v.ts).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }) : '';
+        document.getElementById('vypadek-info').innerText = 'Vyhlásil(a): ' + (v.od || '?') + (kdy ? ' v ' + kdy : '');
+        document.getElementById('vypadek-konec').style.display = (role === 'VEDOUCÍ') ? 'block' : 'none';
+        if (vypadekAckId() !== v.id && novy) { modal.style.display = 'flex'; vypadekZvuk(); }
+    }
+    function vypadekOtevri() { if (vypadekStav) document.getElementById('vypadek-modal').style.display = 'flex'; }
+    function vypadekPotvrd() {
+        if (vypadekStav) { try { localStorage.setItem('aqm_vypadek_ack', vypadekStav.id); } catch (e) {} }
+        vypadekZastavZvuk();
+        document.getElementById('vypadek-modal').style.display = 'none';
+    }
+    async function vypadekUkonci() {
+        if (!confirm('Opravdu ukončit výpadek elektřiny?\nOkno zmizí všem v aplikaci.')) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'power_outage_end', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK') { try { playOk(); } catch (e) {} vypadekZpracuj(null); }
+            else { try { playErr(); } catch (e) {} alert('Výpadek se nepodařilo ukončit.'); }
+        } catch (e) { try { playErr(); } catch (e2) {} alert('Výpadek se nepodařilo ukončit: ' + chybaText(e)); }
+    }
+
     async function pocasiZkontroluj() {
         if (!tech || !navigator.onLine) return;
         let v = null, serverOk = false;
         try {
             const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'get_weather_alert', technician: tech, pin: authPin }) }, 15000);
             const d = await r.json();
-            if (d.status === 'OK') { serverOk = true; v = d.vystraha; try { odhlaseniVynuceneZkontroluj(d.odhlasitTs); } catch (e) {} }
+            if (d.status === 'OK') { serverOk = true; v = d.vystraha; try { odhlaseniVynuceneZkontroluj(d.odhlasitTs); } catch (e) {} try { vypadekZpracuj(d.vypadek || null); } catch (e) {} }
         } catch (e) {}
         if (!v || !v.polozky || !v.polozky.length) {
             const vlastni = await pocasiVlastni();
@@ -1656,12 +1715,36 @@
             if (!d.zpravy.length) { box.innerHTML = '<div style="color:#888;">Na této směně zatím žádná zpráva.</div>'; return; }
             box.innerHTML = d.zpravy.map(z => {
                 const prec = z.lide.filter(l => l.precetl).length;
-                return '<div style="background:#111; border-radius:6px; padding:8px; margin-bottom:8px;">' +
-                    '<div style="color:#ccc;"><b>' + escapeHtml(z.cas) + '</b> ' + escapeHtml(z.od) + ': ' + escapeHtml(z.text) + '</div>' +
+                const stavZ = z.zruseno ? '<div style="color:#ff8a80; font-size:13px;">🚫 ZRUŠENO (' + escapeHtml(z.zruseno) + ')</div>'
+                    : (z.vyprsela ? '<div style="color:#888; font-size:13px;">⌛ vypršela (po 3 hodinách)</div>'
+                    : '<button class="btn" style="background:#6d1b1b; padding:4px 10px; font-size:12px; margin:4px 0;" data-id="' + escapeHtml(z.id) + '" onclick="zpravaZrusit(this.dataset.id)">🚫 ZRUŠIT ZPRÁVU</button>');
+                return '<div style="background:#111; border-radius:6px; padding:8px; margin-bottom:8px;' + (z.zruseno ? ' opacity:0.6;' : '') + '">' +
+                    '<div style="color:#ccc;"><b>' + escapeHtml(z.cas) + '</b> ' + escapeHtml(z.od) + ': ' + escapeHtml(z.text) + '</div>' + stavZ +
                     '<div style="color:#9cc9e8; font-size:13px; margin:3px 0;">Přečetlo ' + prec + ' z ' + z.lide.length + '</div>' +
                     (z.lide.length ? z.lide.map(zpravaRadekLide).join('') : '<div style="color:#888;">Zatím není přihlášen nikdo z vybraných.</div>') + '</div>';
             }).join('');
         } catch (e) { box.innerText = 'Bez spojení, přehled se obnoví, až bude internet.'; }
+    }
+    async function zpravaZrusit(id) {
+        if (!id || !confirm('Opravdu zrušit tuto zprávu?\nTechnikům zmizí z aplikace (Telegram už zrušit nejde).')) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'quick_msg_cancel', technician: tech, pin: authPin, id: id }) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK') { playOk(); } else { playErr(); alert('Zprávu se nepodařilo zrušit.'); }
+        } catch (e) { playErr(); alert('Zprávu se nepodařilo zrušit: ' + chybaText(e)); }
+        zpravyStavNacti();
+    }
+    async function ukolZrusit(btn) {
+        const radek = btn.dataset.radek, jmeno = btn.dataset.jmeno, text = btn.dataset.text;
+        if (!confirm('Opravdu zrušit úkol pro ' + jmeno + '?\n\n' + text + '\n\nTechnikovi zmizí z aplikace a nezapočítá se mu.')) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'task_cancel', technician: tech, pin: authPin, radek: radek, jmeno: jmeno, text: text }) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK') { playOk(); }
+            else if (d.status === 'UZ_UZAVRENO') { alert('Úkol už technik uzavřel (HOTOVO / NELZE), nejde zrušit.'); }
+            else { playErr(); alert('Úkol se nepodařilo zrušit. Obnov přehled a zkus to znovu.'); }
+        } catch (e) { playErr(); alert('Úkol se nepodařilo zrušit: ' + chybaText(e)); }
+        ukolyStavNacti();
     }
     async function ukolyStavNacti() {
         const box = document.getElementById('ukoly-stav');
@@ -1672,12 +1755,13 @@
             if (d.status !== 'OK') { box.innerText = 'Přehled se nepodařilo načíst.'; return; }
             if (!d.ukoly.length) { box.innerHTML = '<div style="color:#888;">Žádné úkoly.</div>'; return; }
             box.innerHTML = d.ukoly.map(u => {
-                const ikona = u.stav === 'HOTOVO' ? '✅' : (u.stav === 'NELZE' ? '❌' : (u.precetl ? '👁' : '⏳'));
-                const barva = u.stav === 'HOTOVO' ? '#7CFC9A' : (u.stav === 'NELZE' ? '#ff8a80' : (u.precetl ? '#9cc9e8' : '#ffb74d'));
+                const ikona = u.stav === 'HOTOVO' ? '✅' : (u.stav === 'NELZE' ? '❌' : (u.stav === 'ZRUŠENO' ? '🚫' : (u.precetl ? '👁' : '⏳')));
+                const barva = u.stav === 'HOTOVO' ? '#7CFC9A' : (u.stav === 'NELZE' ? '#ff8a80' : (u.stav === 'ZRUŠENO' ? '#888' : (u.precetl ? '#9cc9e8' : '#ffb74d')));
                 const stav = u.stav ? (u.stav + (u.casOdpovedi ? ' ' + escapeHtml(u.casOdpovedi) : '')) : (u.precetl ? ('přečetl ' + escapeHtml(u.casPrecteni)) : 'nepřečetl');
                 const txt = u.text.length > 60 ? u.text.substring(0, 60) + '…' : u.text;
                 return '<div style="background:#111; border-radius:6px; padding:6px 8px; margin-bottom:6px; color:' + barva + ';">' + ikona + ' <b>' + escapeHtml(u.jmeno) + '</b> – ' + stav +
-                    '<div style="color:#999; font-size:12px;">' + escapeHtml(u.zadano) + ' · ' + escapeHtml(txt) + (u.poznamka ? ' · ' + escapeHtml(u.poznamka) : '') + '</div></div>';
+                    '<div style="color:#999; font-size:12px;">' + escapeHtml(u.zadano) + ' · ' + escapeHtml(txt) + (u.poznamka ? ' · ' + escapeHtml(u.poznamka) : '') + '</div>' +
+                    (u.stav ? '' : '<button class="btn" style="background:#6d1b1b; padding:4px 10px; font-size:12px; margin:4px 0 0;" data-radek="' + u.radek + '" data-jmeno="' + escapeHtml(u.jmeno) + '" data-text="' + escapeHtml(u.text) + '" onclick="ukolZrusit(this)">🚫 ZRUŠIT ÚKOL</button>') + '</div>';
             }).join('');
         } catch (e) { box.innerText = 'Bez spojení, přehled se obnoví, až bude internet.'; }
     }
@@ -2988,6 +3072,7 @@
             const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'check', technician: tech, pin: authPin, role: role }) }, 25000);
             const d = await r.json();
             if (d.zarizeni !== undefined) zarizeniNastav(d.zarizeni);
+            if (d.status === 'OK' && (d.zarizeni === undefined || d.zarizeni === 'OK')) { try { vypadekZpracuj(d.vypadek || null); } catch (e) {} }
             if (d.osobni && !novaFunkceZakazana()) { osobniPrijata(d.osobni); }
             if (d.task) {
                 // Odolnost proti nesouladu verzí: pokud by backend vrátil úkol ve starém
@@ -3566,13 +3651,27 @@
                 d.online.forEach(o => {
                     const dot = o.online ? '🟢' : '⚪';
                     const info = o.online ? 'online' : (o.secondsAgo != null ? Math.round(o.secondsAgo / 60) + ' min zpět' : 'nikdy');
-                    html += `<div class="online-dot">${dot} ${escapeHtml(o.technician)} <span style="color:#888; font-size:11px;">(${info})</span></div>`;
+                    let tlac = '';
+                    if (!o.boss && o.zrusena) tlac = ` <button class="btn" style="background:#444; width:auto; padding:3px 8px; font-size:11px; margin:0 0 0 6px; display:inline-block;" data-jmeno="${escapeHtml(o.technician)}" data-zpet="1" onclick="smenaZrusit(this)">↩ VRÁTIT SMĚNU</button><span style="color:#ff8a80; font-size:11px;"> směna zrušena</span>`;
+                    else if (!o.boss && (o.naSmene || o.online)) tlac = ` <button class="btn" style="background:#6d1b1b; width:auto; padding:3px 8px; font-size:11px; margin:0 0 0 6px; display:inline-block;" data-jmeno="${escapeHtml(o.technician)}" onclick="smenaZrusit(this)">🚫 ZRUŠIT SMĚNU</button>`;
+                    html += `<div class="online-dot">${dot} ${escapeHtml(o.technician)} <span style="color:#888; font-size:11px;">(${info}${o.naSmene ? ', na směně' : ''})</span>${tlac}</div>`;
                 });
             } else {
                 html = '<div style="color:#666;">Zatím žádná data</div>';
             }
             document.getElementById('online-list').innerHTML = html;
         } catch(e) {}
+    }
+
+    async function smenaZrusit(btn) {
+        const jmeno = btn.dataset.jmeno, zpet = !!btn.dataset.zpet;
+        if (!zpet && !confirm('Zrušit směnu pro ' + jmeno + '?\n\nDo konce této směny (7:00 / 19:00) se nebude počítat jako přítomný ani online, nedostane zprávy v Telegramu k úkolům. Skeny a hodnocení se nemažou.')) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'smena_zrusit', technician: tech, pin: authPin, jmeno: jmeno, zpet: zpet }) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK') { try { playOk(); } catch (e) {} } else { try { playErr(); } catch (e) {} alert('Nepodařilo se: ' + (d.message || d.status)); }
+        } catch (e) { try { playErr(); } catch (e2) {} alert('Nepodařilo se: ' + chybaText(e)); }
+        loadOnlineStatus();
     }
 
     // Výpadek elektřiny: zpráva přes Telegram vedení i technikům. Posílá se hned (ne do fronty), protože nesmí čekat.
@@ -3583,7 +3682,8 @@
         try {
             const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'power_outage', technician: tech, pin: authPin }) }, 20000);
             const d = await r.json();
-            if (d.status === 'OK') { try { playOk(); } catch (e) {} alert("⚡ Výpadek odeslán do Telegramu (příjemců: " + d.prijemcu + ")."); }
+            if (d.vypadek) { try { vypadekZpracuj(d.vypadek); } catch (e) {} }
+            if (d.status === 'OK') { try { playOk(); } catch (e) {} alert("⚡ Výpadek odeslán do Telegramu (příjemců: " + d.prijemcu + ").\nOkno bliká všem v aplikaci, dokud ho neukončíš."); }
             else alert("Výpadek se NEODESLAL: " + (d.message || d.status) + "\nZavolej technikům.");
         } catch (e) { alert("Výpadek se NEODESLAL (" + chybaText(e) + "). Zavolej technikům."); }
         finally { vypadekBezi = false; }
