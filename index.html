@@ -85,7 +85,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.63.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.65.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -118,6 +118,8 @@
         <button class="btn" id="boss-tab-btn-msg" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('msg')">📣 ZPRÁVA</button>
         <button class="btn" id="boss-tab-btn-prekl" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('prekl')">🌐 PŘEKLAD</button>
         <button class="btn" id="boss-tab-btn-zar" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zar')">📱 ZAŘÍZENÍ</button>
+        <button class="btn" id="boss-tab-btn-bat" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('bat')">🔋 BATERIE</button>
+        <button class="btn" id="boss-tab-btn-mp" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('mp')">🔧 MIMO PROVOZ</button>
         <button class="btn" id="boss-tab-btn-osob" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('osob')">💪🏻 POCHVALA / 😤 VÝTKA</button>
         <button class="btn" id="boss-tab-btn-zav" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zav')">🛠️ ZÁVADY</button>
         <button class="btn" id="boss-tab-btn-hod" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('hod')">📊 HODNOCENÍ</button>
@@ -210,6 +212,16 @@
         <div id="shifts-detail" style="display:none; text-align:left; background:#111; padding:10px; border-radius:4px; margin-top:10px; font-size:13px; word-break:break-word; line-height:1.45; max-height:480px; overflow-y:auto;"></div>
     </div>
 
+    <div id="boss-tab-bat" class="hidden">
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🔋 KRÁCENÍ ZA BATERII (poslední případy)</h4>
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Technik předal telefon pod 30 % bez nabíjení. Vedoucí může krácení 1000 Kč omluvit, ale musí napsat důvod (uloží se i se jménem a ukáže se v přehledu směny). Do přehledu se omluva propíše při dalším automatickém vyhodnocení.</div>
+        <div id="bat-seznam" style="text-align:left;">Načítám…</div>
+    </div>
+    <div id="boss-tab-mp" class="hidden">
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🔧 ZAŘÍZENÍ MIMO PROVOZ / SERVIS</h4>
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Potvrzené hlášení platí od chvíle, kdy technik naskenoval. Kontroly tohoto zařízení se pak nepočítají (ani splněné, ani zameškané). V noční směně platí hlášení hned bez potvrzení.</div>
+        <div id="mp-seznam" style="text-align:left;">Načítám…</div>
+    </div>
     <div id="boss-tab-osob" class="hidden">
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">💬 ZPRÁVA OD VEDOUCÍHO</h4>
         <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Přijde jen vybraným lidem v aplikaci, ne do Telegramu. Zobrazí se jim jako „Zpráva od vedoucího“ (bez jména odesílatele), dokud ji nepotvrdí.</div>
@@ -298,6 +310,7 @@
     </div>
     <textarea id="scan-note" placeholder="Poznámka ke skenu..."></textarea>
     <button class="btn" style="background:var(--navy);" onclick="startScanner()">QR SKEN BODU</button>
+    <button class="btn" style="background:#555;" onclick="startScannerMP()">🔧 SERVIS / MIMO PROVOZ</button>
     <div id="cam-container" style="display:none; padding: 10px; background: #222; border-radius: 8px;">
         <video id="video" style="width:100%; background:#000;"></video>
         <button id="torch-main" class="btn" style="background:#444; margin-top:10px;" onclick="prisvit('video','torch-main')">💡 ZAPNOUT PŘÍSVIT</button>
@@ -837,6 +850,12 @@
         document.getElementById('boss-tab-prekl').classList.toggle('hidden', t !== 'prekl');
         document.getElementById('boss-tab-zar').classList.toggle('hidden', t !== 'zar');
         document.getElementById('boss-tab-osob').classList.toggle('hidden', t !== 'osob');
+        document.getElementById('boss-tab-mp').classList.toggle('hidden', t !== 'mp');
+        document.getElementById('boss-tab-bat').classList.toggle('hidden', t !== 'bat');
+        document.getElementById('boss-tab-btn-bat').style.background = (t === 'bat') ? 'var(--primary)' : '#333';
+        if (t === 'bat') batNactiSeznam();
+        document.getElementById('boss-tab-btn-mp').style.background = (t === 'mp') ? 'var(--primary)' : '#333';
+        if (t === 'mp') mpNactiSeznam();
         document.getElementById('boss-tab-zav').classList.toggle('hidden', t !== 'zav');
         document.getElementById('boss-tab-hod').classList.toggle('hidden', t !== 'hod');
         document.getElementById('boss-tab-tol').classList.toggle('hidden', t !== 'tol');
@@ -1101,7 +1120,7 @@
             showBossTab('board');
             loadOnlineStatus();
             zarizeniOdznak(); zavadyOdznak();
-            setInterval(() => { loadOnlineStatus(); bossStavObnov(); zarizeniOdznak(); zavadyOdznak(); }, 10000);
+            setInterval(() => { loadOnlineStatus(); bossStavObnov(); zarizeniOdznak(); mpOdznak(); zavadyOdznak(); }, 10000);
         } else {
             document.getElementById('main-nav').classList.remove('hidden');
             if (cinJeTechnolog()) document.getElementById('nav-cin').classList.remove('hidden');
@@ -1802,6 +1821,7 @@
         else if (viditelne('boss-tab-zav')) zavadyNactiSeznam();
         else if (viditelne('boss-tab-msg')) zpravyStavNacti();
         else if (viditelne('boss-tab-board')) ukolyStavNacti();
+        else if (viditelne('boss-tab-mp')) mpNactiSeznam();
     }
 
     // ===== Překladač pro vedoucí: fotka -> rozpoznání textu -> překlad (internet) =====
@@ -2653,6 +2673,136 @@
     function zarizeniZnovu() { try { processing = false; } catch (e) {} processQueue(); }
 
     let zarSeznam = [];
+    /* ===== ZAŘÍZENÍ MIMO PROVOZ / SERVIS ===== */
+    function mpNazevDruhu(d) { return d === 'PORUCHA' ? 'MIMO PROVOZ (porucha)' : 'SERVIS'; }
+    function mpModal(html) {
+        let m = document.getElementById('mp-modal');
+        if (!m) {
+            m = document.createElement('div'); m.id = 'mp-modal';
+            m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9500;display:flex;align-items:center;justify-content:center;padding:16px;';
+            document.body.appendChild(m);
+        }
+        m.innerHTML = '<div style="background:#1e1e1e;border:2px solid #ff9800;border-radius:12px;padding:18px;max-width:380px;width:100%;text-align:center;color:#fff;">' + html + '</div>';
+        m.style.display = 'flex';
+    }
+    function mpZavri() { const m = document.getElementById('mp-modal'); if (m) m.style.display = 'none'; }
+    // Technik zvolil v režimu "servis / mimo provoz" zařízení; vybírá druh hlášení
+    function mpVyberDruh(code) {
+        const bod = escapeHtml(MAPA_NAZVU[code] || code);
+        mpModal('<div style="font-size:18px;font-weight:bold;margin-bottom:6px;">🔧 ' + bod + '</div>' +
+            '<div style="font-size:13px;color:#bbb;margin-bottom:12px;">Co chceš nahlásit? Platí od teď. Vedoucí na denní směně to musí potvrdit.</div>' +
+            '<button class="btn" style="background:#e65100;" onclick="mpOdesli(\'' + code + '\',\'SERVIS\')">🔧 PROBÍHÁ SERVIS</button>' +
+            '<button class="btn" style="background:#b71c1c;" onclick="mpOdesli(\'' + code + '\',\'PORUCHA\')">⛔ MIMO PROVOZ (PORUCHA)</button>' +
+            '<button class="btn" style="background:#2e7d32;" onclick="mpOdesli(\'' + code + '\',\'V_PROVOZU\')">✅ OPĚT V PROVOZU</button>' +
+            '<button class="btn" style="background:#444;" onclick="mpZavri()">ZAVŘÍT</button>');
+    }
+    async function mpOdesli(code, druh) {
+        mpZavri();
+        const loc = await getFreshLocation();
+        loc.name = MAPA_NAZVU[code];
+        addToQueue('mp_zadost', code, '', null, loc, null, { druh: druh });
+    }
+    function mpPotvrzeni(res, p) {
+        const bod = escapeHtml(MAPA_NAZVU[p.code] || p.code);
+        let t;
+        if (res.zakazano) t = 'Tato funkce zatím není zapnutá.';
+        else if (res.stav === 'UZ_MIMO_PROVOZU' || res.stav === 'UZ_MIMO_PROVOZ') t = 'Zařízení už je vedené jako mimo provoz / servis.';
+        else if (res.stav === 'UZ_V_PROVOZU') t = 'Zařízení už je vedené jako v provozu.';
+        else if (res.stav === 'UZ_HLASENO') t = 'Návrat do provozu už je nahlášený a čeká na potvrzení vedoucího.';
+        else if (res.stav === 'ZRUSENO') t = 'Hlášení zrušeno, zařízení je v provozu.';
+        else if (res.stav === 'CEKA') t = 'Odesláno vedoucímu. Platí od chvíle skenu, jakmile to potvrdí.';
+        else t = 'Hotovo, platí hned (noční směna).';
+        mpModal('<div style="font-size:16px;font-weight:bold;margin-bottom:8px;">🔧 ' + bod + '</div><div style="margin-bottom:12px;">' + t + '</div><button class="btn" style="background:#444;" onclick="mpZavri()">OK</button>');
+    }
+    // Další technik naskenoval zařízení, které je mimo provoz / v servisu
+    function mpUkazStav(mp, code) {
+        const bod = escapeHtml(MAPA_NAZVU[code] || code);
+        let txt = '⛔ ZAŘÍZENÍ JE MIMO PROVOZ';
+        if (mp.druh === 'SERVIS') txt = '🔧 NA ZAŘÍZENÍ PROBÍHÁ SERVIS';
+        let podtext = 'Od ' + escapeHtml(mp.od) + ', nahlásil(a) ' + escapeHtml(mp.zadal || '') + (mp.pozn ? ' – ' + escapeHtml(mp.pozn) : '') + '.';
+        if (mp.cekaZacatek) podtext += '<br>Čeká na potvrzení vedoucího (počítá se od nahlášení).';
+        let tl;
+        if (mp.cekaKonec) tl = '<div style="margin-bottom:10px;color:#ffb74d;">Návrat do provozu už je nahlášený a čeká na potvrzení vedoucího.</div>';
+        else tl = '<div style="font-size:13px;color:#bbb;margin-bottom:8px;">Pokud už to neplatí, zvol:</div><button class="btn" style="background:#2e7d32;" onclick="mpOdesli(\'' + code + '\',\'V_PROVOZU\')">✅ OPĚT V PROVOZU</button>';
+        mpModal('<div style="font-size:18px;font-weight:bold;margin-bottom:4px;">' + txt + '</div><div style="font-size:15px;margin-bottom:6px;">' + bod + '</div><div style="font-size:13px;color:#ccc;margin-bottom:12px;">' + podtext + '</div>' + tl + '<button class="btn" style="background:#444;" onclick="mpZavri()">ROZUMÍM</button>');
+        playErr();
+    }
+    async function mpNactiSeznam() {
+        const box = document.getElementById('mp-seznam');
+        if (!box) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'mp_seznam', technician: tech, pin: authPin }) }, 15000);
+            const d = await r.json();
+            if (d.status !== 'OK') { box.innerText = 'Nelze načíst.'; return; }
+            const radek = (x, tl) => '<div style="background:#2a2a2a;border-radius:8px;padding:10px;margin-bottom:8px;"><b>' + escapeHtml(x.bod) + '</b> – ' + mpNazevDruhu(x.druh) + '<br><span style="font-size:12px;color:#aaa;">od ' + escapeHtml(x.od) + ' · ' + escapeHtml(x.zadal) + (x.pozn ? ' · ' + escapeHtml(x.pozn) : '') + (x.do ? ' · do ' + escapeHtml(x.do) : '') + '</span>' + (tl || '') + '</div>';
+            let h = '<div style="color:#ffb74d;font-weight:bold;margin:6px 0;">ČEKÁ NA POTVRZENÍ (' + d.cekajici.length + ')</div>';
+            if (!d.cekajici.length) h += '<div style="color:#888;font-size:13px;">Nic nečeká.</div>';
+            d.cekajici.forEach(x => {
+                h += radek(Object.assign({}, x), '<div style="color:#ffb74d;margin:4px 0;">' + escapeHtml(x.co) + '</div><div style="display:flex;gap:8px;"><button class="btn" style="background:#2e7d32;margin:0;padding:10px;" onclick="mpRozhodni(\'' + x.id + '\',\'' + x.faze + '\',true)">✅ POTVRDIT</button><button class="btn" style="background:#b71c1c;margin:0;padding:10px;" onclick="mpRozhodni(\'' + x.id + '\',\'' + x.faze + '\',false)">❌ ZAMÍTNOUT</button></div>');
+            });
+            h += '<div style="color:#ef9a9a;font-weight:bold;margin:12px 0 6px;">PRÁVĚ MIMO PROVOZ (' + d.aktivni.length + ')</div>';
+            if (!d.aktivni.length) h += '<div style="color:#888;font-size:13px;">Žádné zařízení.</div>';
+            d.aktivni.forEach(x => { h += radek(x, '<button class="btn" style="background:#2e7d32;margin:6px 0 0;padding:10px;" onclick="mpUkoncit(\'' + x.id + '\')">✅ UVÉST DO PROVOZU</button>'); });
+            if (d.historie.length) {
+                h += '<div style="color:#aaa;font-weight:bold;margin:12px 0 6px;">POSLEDNÍ</div>';
+                d.historie.forEach(x => { h += radek(x, '<div style="font-size:12px;color:#888;">' + escapeHtml(x.stav) + '</div>'); });
+            }
+            box.innerHTML = h;
+        } catch (e) { box.innerText = 'Nelze načíst (offline?).'; }
+    }
+    async function mpRozhodni(id, faze, ano) {
+        try {
+            await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'mp_rozhodnout', technician: tech, pin: authPin, id: id, faze: faze, ano: ano }) }, 15000);
+        } catch (e) { alert('Nepodařilo se odeslat. Zkus znovu.'); }
+        mpNactiSeznam(); mpOdznak();
+    }
+    async function mpUkoncit(id) {
+        try {
+            await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'mp_ukoncit', technician: tech, pin: authPin, id: id }) }, 15000);
+        } catch (e) { alert('Nepodařilo se odeslat. Zkus znovu.'); }
+        mpNactiSeznam();
+    }
+    async function mpOdznak() {
+        if (role !== 'VEDOUCÍ') return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'mp_seznam', technician: tech, pin: authPin }) }, 15000);
+            const d = await r.json();
+            if (d.status !== 'OK') return;
+            const btn = document.getElementById('boss-tab-btn-mp');
+            if (btn) btn.innerText = '🔧 MIMO PROVOZ' + (d.cekajici.length > 0 ? ' (' + d.cekajici.length + ')' : '');
+        } catch (e) {}
+    }
+
+    /* ===== OMLUVA KRÁCENÍ ZA BATERII ===== */
+    async function batNactiSeznam() {
+        const box = document.getElementById('bat-seznam');
+        if (!box) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'bat_seznam', technician: tech, pin: authPin }) }, 15000);
+            const d = await r.json();
+            if (d.status !== 'OK') { box.innerText = 'Nelze načíst.'; return; }
+            if (!d.seznam.length) { box.innerHTML = '<div style="color:#888;font-size:13px;">Žádný případ.</div>'; return; }
+            box.innerHTML = d.seznam.map(x => {
+                const dat = escapeHtml(x.s.substr(6, 2) + '.' + x.s.substr(4, 2) + '.') + ' ' + (x.s.slice(-1) === 'N' ? 'noční' : 'denní');
+                let stav;
+                if (x.o) stav = '<div style="font-size:12px;color:#81c784;margin-top:4px;">✅ OMLUVENO (' + escapeHtml(x.v) + '): ' + escapeHtml(x.o) + '</div>';
+                else stav = '<button class="btn" style="background:#e65100;margin:6px 0 0;padding:10px;" data-k="' + escapeHtml(x.k) + '" onclick="batOmluvit(this.dataset.k)">OMLUVIT (zadat důvod)</button>';
+                return '<div style="background:#2a2a2a;border-radius:8px;padding:10px;margin-bottom:8px;"><b>' + escapeHtml(x.t) + '</b> – ' + dat + '<br><span style="font-size:12px;color:#aaa;">baterie ' + escapeHtml(String(x.p)) + ' % při předání (' + escapeHtml(x.c) + ') · krácení 1000 Kč</span>' + stav + '</div>';
+            }).join('');
+        } catch (e) { box.innerText = 'Nelze načíst (offline?).'; }
+    }
+    async function batOmluvit(klic) {
+        const duvod = (prompt('Důvod omluvy (povinný, uloží se i s Tvým jménem):') || '').trim();
+        if (duvod.length < 3) { if (duvod !== '') alert('Důvod je příliš krátký.'); else alert('Bez důvodu nelze omluvit.'); return; }
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'bat_omluvit', technician: tech, pin: authPin, klic: klic, duvod: duvod }) }, 15000);
+            const d = await r.json();
+            if (d.status === 'UZ_OMLUVENO') alert('Už bylo omluveno.');
+            else if (d.status !== 'OK') alert('Nepodařilo se uložit.');
+        } catch (e) { alert('Nepodařilo se odeslat. Zkus znovu.'); }
+        batNactiSeznam();
+    }
+
     async function zarizeniOdznak() {
         try {
             const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'device_list', jenPocet: true, technician: tech, pin: authPin }) }, 15000);
@@ -3000,7 +3150,7 @@
         else { chyba.innerText = 'Praní se nespustilo, viz hláška.'; }
     }
 
-    async function addToQueue(type, code, msg = "", endTime = null, locationOverride = null, kdo = null) {
+    async function addToQueue(type, code, msg = "", endTime = null, locationOverride = null, kdo = null, extra = null) {
         const ts = new Date().getTime();
         const loc = locationOverride || await getFreshLocation();
         const item = {
@@ -3009,6 +3159,7 @@
             gpsAccuracy: loc.accuracy, gpsAgeSeconds: loc.ageSeconds, locationSource: loc.source,
             timestamp: ts, battery: batt, endTime
         };
+        if (extra) Object.assign(item, extra);
         // Obchůzku provádí jiný člověk než ten, kdo je v telefonu přihlášen: telefon se přepne na něj (celá aplikace pak
         // pracuje pod jeho jménem a PINem), sken čeká v jeho frontě a po znovunačtení se odešle.
         if (kdo && kdo.tech !== tech) {
@@ -3069,6 +3220,8 @@
                     if (idx > -1) { history[idx].status = 'ok'; saveHistory(); renderHistory(); }
                     if(p.type === 'issue_report') playOk();
                     if(p.type === 'ladder_scan') { loadLadders(); }
+                    if(p.type === 'scan' && res.mp) { try { mpUkazStav(res.mp, p.code); } catch (e) {} }
+                    if(p.type === 'mp_zadost') { try { mpPotvrzeni(res, p); } catch (e) {} }
                     if(p.type === 'meter_readings') { try { odcNactiMinule(); } catch (e) {} }
                 } else if (res.status === "ZARIZENI") {
                     // Telefon ještě nikdo neschválil: data zůstávají ve frontě a odešlou se po schválení.
@@ -3361,6 +3514,8 @@
         }
     }
 
+    let mpRezim = false;
+    function startScannerMP() { mpRezim = true; startScanner(); }
     function startScanner() {
         if(!reader) reader = new ZXing.BrowserMultiFormatReader();
         document.getElementById('cam-container').style.display='block';
@@ -3379,6 +3534,7 @@
                     loc.name = MAPA_NAZVU[c];
                     const kdo = await zjistiVykonavatele();
                     if (!kdo) { document.getElementById('scan-note').value = note; alert('Sken nebyl zapsán. Naskenuj kód znovu a vyber, kdo provádí obchůzku.'); return; }
+                    if (mpRezim) { mpRezim = false; mpVyberDruh(c); return; }
                     addToQueue('scan', c, note, null, loc, kdo);
                 } else if (normalizeLadderCode(c)) {
                     stopScanner(); playErr();
@@ -3391,7 +3547,7 @@
             }
         });
     }
-    function stopScanner() { if(reader) reader.reset(); document.getElementById('cam-container').style.display='none'; prisvitReset('torch-main'); }
+    function stopScanner() { if (document.getElementById('cam-container').style.display === 'none') mpRezim = false; if(reader) reader.reset(); document.getElementById('cam-container').style.display='none'; prisvitReset('torch-main'); }
 
     /* ===== SCHŮDKY A ŽEBŘÍKY ===== */
 
