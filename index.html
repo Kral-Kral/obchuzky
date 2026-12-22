@@ -85,7 +85,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.62.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.63.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -414,6 +414,13 @@
         <button class="btn" style="background:#333; margin:0;" onclick="profilZavri()">ZAVŘÍT</button>
     </div>
 </div>
+<div id="baterie-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.96); z-index:4050; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:20px; box-sizing:border-box;">
+    <div style="font-size:70px;">🪫</div>
+    <div id="baterie-hodnota" style="color:#ff5252; font-weight:bold; font-size:46px; margin-bottom:10px;"></div>
+    <div style="color:#fff; font-weight:bold; font-size:28px; margin-bottom:14px;">NABIJ TELEFON!!</div>
+    <div style="color:#ffcdd2; font-size:19px; line-height:1.4; margin-bottom:26px;">Předání vybitého mobilu je nepřípustné a nekolegiální!!</div>
+    <button class="btn" style="background:#fff; color:#b71c1c; font-weight:bold;" onclick="baterieSkryj()">ROZUMÍM</button>
+</div>
 <div id="vypadek-pruh" onclick="vypadekOtevri()" style="display:none; position:fixed; top:calc(env(safe-area-inset-top, 0px) + 4px); left:6px; z-index:3950; background:#d50000; color:#fff; font-weight:bold; font-size:15px; line-height:1; padding:6px 10px; border-radius:12px; animation: vypadek-pruh-blik 0.9s infinite;">⚡ VÝPADEK EL.</div>
 <div id="vypadek-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:4100; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:20px; box-sizing:border-box; animation: vypadek-blik 0.9s infinite;">
     <div style="font-size:70px;">⚡</div>
@@ -659,16 +666,38 @@
         return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
     }
 
+    let battPct = null, battNabiji = false, bateriePosledniVyskoceni = 0;
     function updateBattery() {
         if (navigator.getBattery) {
             navigator.getBattery().then(b => {
-                batt = Math.round(b.level * 100) + "%";
-                b.addEventListener('levelchange', () => { batt = Math.round(b.level * 100) + "%"; });
+                const nacti = () => { battPct = Math.round(b.level * 100); battNabiji = !!b.charging; batt = battPct + "%"; try { baterieZkontroluj(); } catch (e) {} };
+                nacti();
+                b.addEventListener('levelchange', nacti);
+                b.addEventListener('chargingchange', nacti);
             }).catch(() => { batt = "N/A"; });
         } else {
             batt = "N/A";
         }
     }
+    // Výstraha při 30 % a méně (a telefon se nenabíjí): jen technikům, kteří telefon zrovna používají. Opakuje se po 20 minutách, dokud se nenabije.
+    const BATERIE_VAROVANI = 30, BATERIE_OPAKOVANI_MS = 20 * 60 * 1000;
+    function baterieZkontroluj() {
+        const modal = document.getElementById('baterie-modal');
+        if (!modal || !tech || role === 'VEDOUCÍ' || typeof novaFunkceZakazana === 'function' && novaFunkceZakazana()) return;
+        if (battPct === null || battNabiji || battPct > BATERIE_VAROVANI) {
+            if (modal.style.display === 'flex' && (battNabiji || (battPct !== null && battPct > BATERIE_VAROVANI))) baterieSkryj();
+            return;
+        }
+        document.getElementById('baterie-hodnota').innerText = battPct + ' %';
+        if (modal.style.display === 'flex') return;
+        if (Date.now() - bateriePosledniVyskoceni < BATERIE_OPAKOVANI_MS) return;
+        bateriePosledniVyskoceni = Date.now();
+        modal.style.display = 'flex';
+        try { playAlarmSound(); } catch (e) {}
+        try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) {}
+    }
+    function baterieSkryj() { document.getElementById('baterie-modal').style.display = 'none'; }
+    setInterval(() => { try { baterieZkontroluj(); } catch (e) {} }, 60000);
 
     // ---------- POLOHA (GPS) ----------
     // Poslední zachycené polohy z průběžného sledování (watchPosition), jen z posledních 60 sekund.
@@ -1043,6 +1072,7 @@
         geoSpust();
         try { bossZpetUkaz(); } catch (e) {}
         try { svatekPopreni(); } catch (e) {}
+        try { baterieZkontroluj(); } catch (e) {}
         try { hlaskyUkazkaOtevri(); } catch (e) {}
 
         if (role === "VEDOUCÍ") {
@@ -3069,7 +3099,7 @@
             }
         }
         try {
-            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'check', technician: tech, pin: authPin, role: role }) }, 25000);
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'check', technician: tech, pin: authPin, role: role, battery: battPct, nabiji: battNabiji }) }, 25000);
             const d = await r.json();
             if (d.zarizeni !== undefined) zarizeniNastav(d.zarizeni);
             if (d.status === 'OK' && (d.zarizeni === undefined || d.zarizeni === 'OK')) { try { vypadekZpracuj(d.vypadek || null); } catch (e) {} }
