@@ -85,7 +85,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.65.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.66.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -2674,6 +2674,15 @@
 
     let zarSeznam = [];
     /* ===== ZAŘÍZENÍ MIMO PROVOZ / SERVIS ===== */
+    // Seznam zařízení mimo provoz z posledního spojení se serverem (uložený v telefonu, funguje i bez signálu)
+    function mpUloz(seznam) { try { localStorage.setItem('aqm_mp_seznam', JSON.stringify(seznam)); } catch (e) {} }
+    function mpZnamy(bod) {
+        try {
+            const s = JSON.parse(localStorage.getItem('aqm_mp_seznam') || '[]');
+            return s.find(x => x.bod === bod) || null;
+        } catch (e) { return null; }
+    }
+    let mpPosledniUkazano = {};
     function mpNazevDruhu(d) { return d === 'PORUCHA' ? 'MIMO PROVOZ (porucha)' : 'SERVIS'; }
     function mpModal(html) {
         let m = document.getElementById('mp-modal');
@@ -2716,6 +2725,9 @@
     }
     // Další technik naskenoval zařízení, které je mimo provoz / v servisu
     function mpUkazStav(mp, code) {
+        const nyni = Date.now();
+        if (mpPosledniUkazano[code] && nyni - mpPosledniUkazano[code] < 90000) return;
+        mpPosledniUkazano[code] = nyni;
         const bod = escapeHtml(MAPA_NAZVU[code] || code);
         let txt = '⛔ ZAŘÍZENÍ JE MIMO PROVOZ';
         if (mp.druh === 'SERVIS') txt = '🔧 NA ZAŘÍZENÍ PROBÍHÁ SERVIS';
@@ -3256,6 +3268,7 @@
             const d = await r.json();
             if (d.zarizeni !== undefined) zarizeniNastav(d.zarizeni);
             if (d.status === 'OK' && (d.zarizeni === undefined || d.zarizeni === 'OK')) { try { vypadekZpracuj(d.vypadek || null); } catch (e) {} }
+            if (d.status === 'OK' && Array.isArray(d.mpSeznam)) { try { mpUloz(d.mpSeznam); } catch (e) {} }
             if (d.osobni && !novaFunkceZakazana()) { osobniPrijata(d.osobni); }
             if (d.task) {
                 // Odolnost proti nesouladu verzí: pokud by backend vrátil úkol ve starém
@@ -3535,6 +3548,7 @@
                     const kdo = await zjistiVykonavatele();
                     if (!kdo) { document.getElementById('scan-note').value = note; alert('Sken nebyl zapsán. Naskenuj kód znovu a vyber, kdo provádí obchůzku.'); return; }
                     if (mpRezim) { mpRezim = false; mpVyberDruh(c); return; }
+                    try { const mpZn = mpZnamy(MAPA_NAZVU[c]); if (mpZn) mpUkazStav(mpZn, c); } catch (e) {}
                     addToQueue('scan', c, note, null, loc, kdo);
                 } else if (normalizeLadderCode(c)) {
                     stopScanner(); playErr();
