@@ -86,7 +86,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.67.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.67.1 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -329,7 +329,6 @@
     <div class="slider-container" style="border-color:#fff; background:#222; margin-top:10px;" id="call-slider"><div class="slider-text" style="color:#fff;">>>> VOLAT 112 / VEDENÍ >>></div><div id="h-call" class="slider-handle" style="background:#fff; color:#000;">📞</div></div>
 
     <button id="btn-prekl-tech" class="btn hidden" style="background:#1d3a4a; border:1px solid #4a7a9a;" onclick="preklTechOtevri()">🌐 PŘEKLADAČ</button>
-    <a id="btn-eon-disp" href="tel:+420738111869" class="btn hidden" style="display:block; background:#0b5c9e; color:#fff; text-decoration:none; text-align:center; border:1px solid #4aa3e0;">📞 DISPEČINK E.ON<br><span style="font-size:13px; font-weight:normal;">738 111 869</span></a>
     <button id="btn-ai" class="btn hidden" style="background:#2a2a40; border:1px solid #7e57c2;" onclick="aiOtevri()">Zeptej se <span style="font-size:3em; line-height:1; vertical-align:middle;">🧙‍♂️</span></button>
 
     <div class="card" id="history-section">
@@ -1135,7 +1134,7 @@
             document.getElementById('main-nav').classList.remove('hidden');
             if (cinJeTechnolog()) document.getElementById('nav-cin').classList.remove('hidden');
             document.getElementById('btn-prekl-tech').classList.remove('hidden');
-            if (role === 'Údržba') { document.getElementById('btn-eon-disp').classList.remove('hidden'); document.getElementById('nav-filtr').classList.remove('hidden'); }
+            if (role === 'Údržba') { document.getElementById('nav-filtr').classList.remove('hidden'); }
             if (!novaFunkceZakazana()) { document.getElementById('btn-ai').classList.remove('hidden'); mojeZavadySpust(); }
             profilSpust();
             if (METERS[role]) {
