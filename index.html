@@ -86,7 +86,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.67.2 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.68.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -125,6 +125,7 @@
         <button class="btn" id="boss-tab-btn-zav" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zav')">🛠️ ZÁVADY</button>
         <button class="btn" id="boss-tab-btn-hod" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('hod')">📊 HODNOCENÍ</button>
         <button class="btn" id="boss-tab-btn-tol" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('tol')">⚙️ TOLERANCE</button>
+        <button class="btn" id="boss-tab-btn-plyn" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('plyn')">🔥 PLYN</button>
     </div>
 
     <div id="boss-tab-board">
@@ -213,6 +214,19 @@
         <div id="shifts-detail" style="display:none; text-align:left; background:#111; padding:10px; border-radius:4px; margin-top:10px; font-size:13px; word-break:break-word; line-height:1.45; max-height:480px; overflow-y:auto;"></div>
     </div>
 
+    <div id="boss-tab-plyn" class="hidden">
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🔥 HLAVNÍ PLYNOMĚR – spotřeba za plynárenský den (6:00 až 6:00)</h4>
+        <div id="plyn-stav" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Načítám…</div>
+        <div style="background:#2a2a2a; border-radius:8px; padding:10px; margin-bottom:10px; text-align:left;">
+            <div style="font-size:13px; color:#ccc; margin-bottom:6px;"><b>Přepočet na MWh</b> – kolik kWh má 1 m³ plynu (spalné teplo včetně koeficientu z vyúčtování). Vybraný měsíc se použije na všechny jeho dny, měsíc bez zadání použije poslední zadaný.</div>
+            <div style="display:flex; gap:6px; align-items:center;">
+                <select id="plyn-mesic" style="margin:0; flex:1;"></select>
+                <input type="text" inputmode="decimal" id="plyn-kwh" placeholder="např. 10,55" style="margin:0; width:110px;">
+                <button class="btn" style="width:auto; margin:0; padding:10px 14px; background:var(--primary);" onclick="plynUlozPrepocet()">ULOŽIT</button>
+            </div>
+        </div>
+        <div id="plyn-seznam" style="text-align:left;"></div>
+    </div>
     <div id="boss-tab-bat" class="hidden">
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🔋 KRÁCENÍ ZA BATERII (poslední případy)</h4>
         <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Technik předal telefon pod 30 % bez nabíjení. Vedoucí může krácení 1000 Kč omluvit, ale musí napsat důvod (uloží se i se jménem a ukáže se v přehledu směny). Do přehledu se omluva propíše při dalším automatickém vyhodnocení.</div>
@@ -861,6 +875,9 @@
         document.getElementById('boss-tab-osob').classList.toggle('hidden', t !== 'osob');
         document.getElementById('boss-tab-mp').classList.toggle('hidden', t !== 'mp');
         document.getElementById('boss-tab-bat').classList.toggle('hidden', t !== 'bat');
+        document.getElementById('boss-tab-plyn').classList.toggle('hidden', t !== 'plyn');
+        document.getElementById('boss-tab-btn-plyn').style.background = (t === 'plyn') ? 'var(--primary)' : '#333';
+        if (t === 'plyn') plynNacti();
         document.getElementById('boss-tab-btn-bat').style.background = (t === 'bat') ? 'var(--primary)' : '#333';
         if (t === 'bat') batNactiSeznam();
         document.getElementById('boss-tab-btn-mp').style.background = (t === 'mp') ? 'var(--primary)' : '#333';
@@ -2793,6 +2810,49 @@
             const btn = document.getElementById('boss-tab-btn-mp');
             if (btn) btn.innerText = '🔧 MIMO PROVOZ' + (d.cekajici.length > 0 ? ' (' + d.cekajici.length + ')' : '');
         } catch (e) {}
+    }
+
+    /* ===== PLYN (hlavní plynoměr z FlowBoxu) ===== */
+    let plynMesice = [];
+    function plynCislo(x, des) { return x === null || x === undefined ? '–' : Number(x).toLocaleString('cs-CZ', { minimumFractionDigits: des, maximumFractionDigits: des }); }
+    function plynVykresli(d) {
+        const stav = document.getElementById('plyn-stav');
+        if (d.posledniData) {
+            const stariH = (d.ted - d.posledniData.ms) / 3600000;
+            const barva = stariH > 3.5 ? '#ef5350' : '#81c784';
+            stav.innerHTML = 'Poslední hodina z plynoměru: <b style="color:' + barva + ';">' + escapeHtml(d.posledniData.text) + '</b>' + (stariH > 3.5 ? ' – data se delší dobu nenačítají, zkontroluj počítač, který je posílá.' : '');
+        } else stav.innerText = 'Zatím nepřišla žádná data z plynoměru.';
+        plynMesice = d.mesice || [];
+        const sel = document.getElementById('plyn-mesic');
+        const vybrany = sel.value;
+        sel.innerHTML = plynMesice.map(m => '<option value="' + escapeHtml(m.mesic) + '">' + escapeHtml(m.mesic.substr(5, 2) + '/' + m.mesic.substr(0, 4)) + (m.kwh ? ' – ' + plynCislo(m.kwh, 2).replace('\u00a0', '') + ' kWh/m³' : ' – nezadáno') + '</option>').join('');
+        if (vybrany) sel.value = vybrany;
+        if (!d.dny.length) { document.getElementById('plyn-seznam').innerHTML = '<div style="color:#888;font-size:13px;">Žádná data.</div>'; return; }
+        document.getElementById('plyn-seznam').innerHTML = '<table style="width:100%; border-collapse:collapse; font-size:14px;"><tr style="color:#888; font-size:12px;"><td>Den (6:00–6:00)</td><td style="text-align:right;">m³</td><td style="text-align:right;">MWh</td></tr>' + d.dny.map(x => {
+            const dat = x.den.substr(8, 2).replace(/^0/, '') + '.' + x.den.substr(5, 2).replace(/^0/, '') + '.';
+            const barva = x.kompletni ? '#eee' : '#888';
+            return '<tr style="border-top:1px solid #333; color:' + barva + ';"><td style="padding:7px 0;">' + escapeHtml(dat) + (x.kompletni ? '' : ' <span style="font-size:11px;">(probíhá, ' + x.hodin + ' h)</span>') + '</td><td style="text-align:right;">' + plynCislo(x.m3, 1) + '</td><td style="text-align:right;">' + (x.mwh === null ? '<span style="color:#e65100;font-size:12px;">zadej přepočet</span>' : plynCislo(x.mwh, 2)) + '</td></tr>';
+        }).join('') + '</table>';
+    }
+    async function plynNacti() {
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'plyn_seznam', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status !== 'OK') { document.getElementById('plyn-stav').innerText = d.status === 'UNAUTHORIZED' ? 'Server tuto funkci nezná. Nahraj nový Code.gs.' : 'Nelze načíst.'; return; }
+            plynVykresli(d);
+        } catch (e) { document.getElementById('plyn-stav').innerText = 'Nelze načíst (offline?).'; }
+    }
+    async function plynUlozPrepocet() {
+        const mesic = document.getElementById('plyn-mesic').value;
+        const kwh = document.getElementById('plyn-kwh').value.trim().replace(',', '.');
+        if (!mesic || !(Number(kwh) >= 5 && Number(kwh) <= 15)) { alert('Zadej číslo mezi 5 a 15 (kWh na 1 m³), např. 10,55.'); return; }
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'plyn_prepocet', technician: tech, pin: authPin, mesic: mesic, kwh: kwh }) }, 30000);
+            const d = await r.json();
+            if (d.status !== 'OK') { alert('Nepodařilo se uložit (' + d.status + ').'); return; }
+            document.getElementById('plyn-kwh').value = '';
+            playOk(); plynVykresli(d);
+        } catch (e) { alert('Nepodařilo se odeslat. Zkus znovu.'); }
     }
 
     /* ===== OMLUVA KRÁCENÍ ZA BATERII ===== */
