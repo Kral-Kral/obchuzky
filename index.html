@@ -87,7 +87,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.76.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.77.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -1674,7 +1674,7 @@
         vypadekStav = v;
         pruh.style.display = 'block';
         const kdy = v.ts ? new Date(v.ts).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }) : '';
-        document.getElementById('vypadek-info').innerText = 'Vyhlásil(a): ' + (v.od || '?') + (kdy ? ' v ' + kdy : '');
+        document.getElementById('vypadek-info').innerText = 'Vyhlásil: ' + (v.od || '?') + (kdy ? ' v ' + kdy : '');
         document.getElementById('vypadek-konec').style.display = (role === 'VEDOUCÍ') ? 'block' : 'none';
         if (vypadekAckId() !== v.id && novy) { modal.style.display = 'flex'; vypadekZvuk(); }
     }
@@ -1850,16 +1850,16 @@
     const UK_PORADI = { 'K SCHVÁLENÍ': 0, 'PO TERMÍNU': 1, 'VRÁCENO': 2, 'ČEKÁ': 3, 'UZAVŘENO': 4, 'ZRUŠENO': 5 };
     function ukBossKarta(u) {
         const f = UK_FAZE[u.faze] || ['#aaa', u.faze], rid = u.radek;
-        const kdo = u.typ === 'SMĚNA' ? ('👥 ' + ukSmenaText(u.smena) + ' ' + ukDatumText(u.datum) + (u.jmeno ? ' · odpověděl(a) ' + u.jmeno : '')) : ('👤 ' + (u.jmeno || '?') + (u.spol ? ' (společně s ' + u.spol + ')' : ''));
+        const kdo = u.typ === 'SMĚNA' ? ('👥 ' + ukSmenaText(u.smena) + ' ' + ukDatumText(u.datum) + (u.jmeno ? ' · odpověděl ' + u.jmeno : '')) : ('👤 ' + (u.jmeno || '?') + (u.spol ? ' (společně s ' + u.spol + ')' : ''));
         let h = '<div id="ukc-' + rid + '" data-id="' + escapeHtml(u.id) + '" data-radek="' + rid + '" data-jmeno="' + escapeHtml(u.jmeno) + '" data-text="' + escapeHtml(u.text) + '" style="background:#111; border-radius:6px; padding:8px; margin-bottom:8px; border-left:4px solid ' + f[0] + ';">';
         h += '<div style="font-size:12px; color:' + f[0] + '; font-weight:bold;">' + f[1] + ' <span style="color:#999; font-weight:normal;">· ' + escapeHtml(kdo) + '</span></div>';
         h += '<div style="font-size:15px; margin:3px 0; color:#fff;">' + escapeHtml(u.text) + '</div>';
-        h += '<div style="font-size:12px; color:#777;">Zadal(a) ' + escapeHtml(u.zadal) + ' · ' + escapeHtml(u.zadano) + '</div>';
+        h += '<div style="font-size:12px; color:#777;">Zadal ' + escapeHtml(u.zadal) + ' · ' + escapeHtml(u.zadano) + '</div>';
         if (u.stav) h += '<div style="font-size:13px; margin-top:3px; color:' + (u.stav === 'HOTOVO' ? '#7CFC9A' : (u.stav === 'NELZE' ? '#ff8a80' : '#888')) + ';">' + (u.stav === 'HOTOVO' ? '✅ HOTOVO' : (u.stav === 'NELZE' ? '❌ NELZE' : u.stav)) + (u.odp ? ' · ' + escapeHtml(u.odp) : '') + (u.pozn ? '<br>Důvod: ' + escapeHtml(u.pozn) : '') + '</div>';
-        else if (u.precetl) h += '<div style="font-size:12px; color:#9cc9e8; margin-top:3px;">👁 přečetl(a) ' + escapeHtml(u.casPrecteni) + '</div>';
+        else if (u.precetl) h += '<div style="font-size:12px; color:#9cc9e8; margin-top:3px;">👁 přečetl ' + escapeHtml(u.casPrecteni) + '</div>';
         if (u.rozh === 'VRÁCENO' && u.info) h += '<div style="font-size:12px; color:#ffb74d; margin-top:3px;">↩ Tvoje doplnění pro technika: ' + escapeHtml(u.info) + '</div>';
         if (u.rozh === 'SRÁŽKA') h += '<div style="font-size:12px; color:#ff9800; margin-top:3px;">✖ Srážka ' + u.srazka + ' Kč (' + escapeHtml(u.srazPro) + ') – ' + escapeHtml(u.info) + ' · ' + escapeHtml(u.rozhKdo) + ' ' + escapeHtml(u.rozhCas) + '</div>';
-        if (u.rozh === 'AKCEPTOVÁNO') h += '<div style="font-size:12px; color:#7CFC9A; margin-top:3px;">✔ Akceptoval(a) ' + escapeHtml(u.rozhKdo) + ' ' + escapeHtml(u.rozhCas) + '</div>';
+        if (u.rozh === 'AKCEPTOVÁNO') h += '<div style="font-size:12px; color:#7CFC9A; margin-top:3px;">✔ Akceptoval ' + escapeHtml(u.rozhKdo) + ' ' + escapeHtml(u.rozhCas) + '</div>';
         if (u.rozh === 'PŘESUNUTO') h += '<div style="font-size:12px; color:#9cc9e8; margin-top:3px;">➡ ' + escapeHtml(u.info) + ' · ' + escapeHtml(u.rozhKdo) + '</div>';
         if (u.foto) h += '<div style="font-size:12px; color:#888; margin-top:2px;">📧 foto/zpráva: ' + escapeHtml(u.foto) + '</div>';
         const b = (txt, bg, fn) => '<button class="btn" style="flex:1 1 30%; margin:0; padding:8px 2px; font-size:12px; background:' + bg + ';" onclick="' + fn + '">' + txt + '</button>';
@@ -2550,7 +2550,7 @@
         let h = '<div style="background:#111; padding:8px; border-radius:4px; margin-bottom:8px;">';
         h += '<div style="font-size:12px; color:#9cc9e8;">' + (u.typ === 'SMĚNA' ? '👥 Úkol směny · ' + ukSmenaText(u.smena) + ' ' + escapeHtml(ukDatumText(u.datum)) : '👤 Tvůj úkol' + (u.spol ? ' (společně s ' + escapeHtml(u.spol) + ')' : '')) + '</div>';
         h += '<div style="font-size:15px; margin:2px 0; color:#fff;">' + escapeHtml(u.text) + '</div>';
-        h += '<div style="font-size:12px; color:#666;">Zadal(a) ' + escapeHtml(u.zadal) + ' · ' + escapeHtml(u.zadano) + '</div>';
+        h += '<div style="font-size:12px; color:#666;">Zadal ' + escapeHtml(u.zadal) + ' · ' + escapeHtml(u.zadano) + '</div>';
         if (u.faze === 'VRÁCENO') h += '<div style="color:#ffb74d; font-size:13px; margin-top:4px;">↩ ' + escapeHtml(u.vratil || 'Vedoucí') + ' vrací úkol: ' + escapeHtml(u.info || '') + '</div>';
         if (u.stav === 'HOTOVO') h += '<div style="color:#4caf50; font-size:13px; margin-top:4px;">✅ HOTOVO · ' + (u.odpovedel ? escapeHtml(u.odpovedel) + ' · ' : '') + escapeHtml(u.odp) + '</div>';
         else if (u.stav === 'NELZE') h += '<div style="color:#f44336; font-size:13px; margin-top:4px;">❌ NELZE · ' + (u.odpovedel ? escapeHtml(u.odpovedel) + ' · ' : '') + escapeHtml(u.odp) + '<br>Důvod: ' + escapeHtml(u.pozn) + '</div>';
@@ -2966,7 +2966,7 @@
         const bod = escapeHtml(MAPA_NAZVU[code] || code);
         let txt = '⛔ ZAŘÍZENÍ JE MIMO PROVOZ';
         if (mp.druh === 'SERVIS') txt = '🔧 NA ZAŘÍZENÍ PROBÍHÁ SERVIS';
-        let podtext = 'Od ' + escapeHtml(mp.od) + ', nahlásil(a) ' + escapeHtml(mp.zadal || '') + (mp.pozn ? ' – ' + escapeHtml(mp.pozn) : '') + '.';
+        let podtext = 'Od ' + escapeHtml(mp.od) + ', nahlásil ' + escapeHtml(mp.zadal || '') + (mp.pozn ? ' – ' + escapeHtml(mp.pozn) : '') + '.';
         if (mp.cekaZacatek) podtext += '<br>Čeká na potvrzení vedoucího (počítá se od nahlášení).';
         let tl;
         if (mp.cekaKonec) tl = '<div style="margin-bottom:10px;color:#ffb74d;">Návrat do provozu už je nahlášený a čeká na potvrzení vedoucího.</div>';
