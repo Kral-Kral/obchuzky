@@ -87,7 +87,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.74.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.75.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -1836,18 +1836,6 @@
             if (d.status === 'OK') { playOk(); } else { playErr(); alert('Zprávu se nepodařilo zrušit.'); }
         } catch (e) { playErr(); alert('Zprávu se nepodařilo zrušit: ' + chybaText(e)); }
         zpravyStavNacti();
-    }
-    async function ukolZrusit(btn) {
-        const radek = btn.dataset.radek, jmeno = btn.dataset.jmeno, text = btn.dataset.text;
-        if (!confirm('Opravdu zrušit úkol pro ' + jmeno + '?\n\n' + text + '\n\nTechnikovi zmizí z aplikace a nezapočítá se mu.')) return;
-        try {
-            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'task_cancel', technician: tech, pin: authPin, radek: radek, jmeno: jmeno, text: text }) }, 20000);
-            const d = await r.json();
-            if (d.status === 'OK') { playOk(); }
-            else if (d.status === 'UZ_UZAVRENO') { alert('Úkol už technik uzavřel (HOTOVO / NELZE), nejde zrušit.'); }
-            else { playErr(); alert('Úkol se nepodařilo zrušit. Obnov přehled a zkus to znovu.'); }
-        } catch (e) { playErr(); alert('Úkol se nepodařilo zrušit: ' + chybaText(e)); }
-        ukolyStavNacti();
     }
     // ===== SLOUČENÉ ÚKOLY: přehled a rozhodování vedoucího =====
     let ukFormOtevren = false;
