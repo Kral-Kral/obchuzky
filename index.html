@@ -87,7 +87,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.82.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.83.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -126,7 +126,7 @@
         <button class="btn" id="boss-tab-btn-zav" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zav')">🛠️ ZÁVADY</button>
         <button class="btn" id="boss-tab-btn-hod" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('hod')">📊 HODNOCENÍ</button>
         <button class="btn" id="boss-tab-btn-tol" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('tol')">⚙️ TOLERANCE</button>
-        <button class="btn" id="boss-tab-btn-spotreby" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('spotreby')">📈 SPOTŘEBY</button>
+        <button class="btn" id="boss-tab-btn-spotreby" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="spotrebyOtevri()">📈 SPOTŘEBY</button>
     </div>
 
     <div id="boss-tab-board">
@@ -228,31 +228,6 @@
         <div id="shifts-detail" style="display:none; text-align:left; background:#111; padding:10px; border-radius:4px; margin-top:10px; font-size:13px; word-break:break-word; line-height:1.45; max-height:480px; overflow-y:auto;"></div>
     </div>
 
-    <div id="boss-tab-spotreby" class="hidden">
-        <div style="display:flex; gap:6px; margin:10px 0;">
-            <button class="btn" id="spotreby-btn-plyn" style="flex:1; width:auto; padding:10px 4px; font-size:14px; margin:0; background:var(--primary);" onclick="spotrebyPrepni('plyn')">🔥 PLYN</button>
-            <button class="btn" id="spotreby-btn-elektro" style="flex:1; width:auto; padding:10px 4px; font-size:14px; margin:0; background:#333;" onclick="spotrebyPrepni('elektro')">⚡ ELEKTŘINA</button>
-        </div>
-    <div id="spotreby-plyn">
-        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🔥 HLAVNÍ PLYNOMĚR – spotřeba za plynárenský den (6:00 až 6:00)</h4>
-        <div id="plyn-stav" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Načítám…</div>
-        <div style="background:#2a2a2a; border-radius:8px; padding:10px; margin-bottom:10px; text-align:left;">
-            <div style="font-size:13px; color:#ccc; margin-bottom:6px;"><b>Přepočet na MWh</b> – kolik kWh má 1 m³ plynu (spalné teplo včetně koeficientu z vyúčtování). Vybraný měsíc se použije na všechny jeho dny, měsíc bez zadání použije poslední zadaný.</div>
-            <div style="display:flex; gap:6px; align-items:center;">
-                <select id="plyn-mesic" style="margin:0; flex:1;"></select>
-                <input type="text" inputmode="decimal" id="plyn-kwh" placeholder="např. 10,55" style="margin:0; width:110px;">
-                <button class="btn" style="width:auto; margin:0; padding:10px 14px; background:var(--primary);" onclick="plynUlozPrepocet()">ULOŽIT</button>
-            </div>
-        </div>
-        <div id="plyn-seznam" style="text-align:left;"></div>
-    </div>
-    <div id="spotreby-elektro" class="hidden">
-        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">⚡ HLAVNÍ ROZVODNA – spotřeba elektřiny za den (0:00 až 24:00)</h4>
-        <div id="elektro-stav" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Načítám…</div>
-        <div id="elektro-mesice" style="text-align:left; margin-bottom:10px;"></div>
-        <div id="elektro-seznam" style="text-align:left;"></div>
-    </div>
-    </div>
     <div id="boss-tab-bat" class="hidden">
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🔋 KRÁCENÍ ZA BATERII (poslední případy)</h4>
         <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Technik předal telefon pod 30 % bez nabíjení. Vedoucí může krácení 1000 Kč omluvit, ale musí napsat důvod (uloží se i se jménem a ukáže se v přehledu směny). Do přehledu se omluva propíše při dalším automatickém vyhodnocení.</div>
@@ -920,9 +895,6 @@
         document.getElementById('boss-tab-osob').classList.toggle('hidden', t !== 'osob');
         document.getElementById('boss-tab-mp').classList.toggle('hidden', t !== 'mp');
         document.getElementById('boss-tab-bat').classList.toggle('hidden', t !== 'bat');
-        document.getElementById('boss-tab-spotreby').classList.toggle('hidden', t !== 'spotreby');
-        document.getElementById('boss-tab-btn-spotreby').style.background = (t === 'spotreby') ? 'var(--primary)' : '#333';
-        if (t === 'spotreby') spotrebyPrepni(spotrebyVybrana);
         document.getElementById('boss-tab-btn-bat').style.background = (t === 'bat') ? 'var(--primary)' : '#333';
         if (t === 'bat') batNactiSeznam();
         document.getElementById('boss-tab-btn-mp').style.background = (t === 'mp') ? 'var(--primary)' : '#333';
@@ -3041,6 +3013,12 @@
 
     /* ===== SPOTŘEBY (karta s plynem a elektřinou; další se přidají sem) ===== */
     let spotrebyVybrana = 'plyn';
+    function spotrebyOtevri() {
+        document.getElementById('spotreby-okno').classList.remove('hidden');
+        document.getElementById('spotreby-okno').scrollTop = 0;
+        spotrebyPrepni(spotrebyVybrana);
+    }
+    function spotrebyZavri() { document.getElementById('spotreby-okno').classList.add('hidden'); }
     function spotrebyPrepni(k) {
         spotrebyVybrana = k;
         ['plyn', 'elektro'].forEach(x => {
@@ -5093,5 +5071,35 @@
         } catch (e) { console.warn('Obnovení přihlášení selhalo:', e); }
     })();
 </script>
+<div id="spotreby-okno" class="hidden" style="position:fixed; top:0; left:0; width:100%; height:100%; background:var(--bg); z-index:9000; overflow-y:auto; -webkit-overflow-scrolling:touch; box-sizing:border-box; padding:10px;">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
+        <button class="btn" style="width:auto; margin:0; padding:10px 16px; font-size:15px; background:#333;" onclick="spotrebyZavri()">← ZPĚT</button>
+        <h3 style="margin:0; color:var(--success);">📈 SPOTŘEBY</h3>
+    </div>
+
+        <div style="display:flex; gap:6px; margin:10px 0;">
+            <button class="btn" id="spotreby-btn-plyn" style="flex:1; width:auto; padding:10px 4px; font-size:14px; margin:0; background:var(--primary);" onclick="spotrebyPrepni('plyn')">🔥 PLYN</button>
+            <button class="btn" id="spotreby-btn-elektro" style="flex:1; width:auto; padding:10px 4px; font-size:14px; margin:0; background:#333;" onclick="spotrebyPrepni('elektro')">⚡ ELEKTŘINA</button>
+        </div>
+    <div id="spotreby-plyn">
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🔥 HLAVNÍ PLYNOMĚR – spotřeba za plynárenský den (6:00 až 6:00)</h4>
+        <div id="plyn-stav" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Načítám…</div>
+        <div style="background:#2a2a2a; border-radius:8px; padding:10px; margin-bottom:10px; text-align:left;">
+            <div style="font-size:13px; color:#ccc; margin-bottom:6px;"><b>Přepočet na MWh</b> – kolik kWh má 1 m³ plynu (spalné teplo včetně koeficientu z vyúčtování). Vybraný měsíc se použije na všechny jeho dny, měsíc bez zadání použije poslední zadaný.</div>
+            <div style="display:flex; gap:6px; align-items:center;">
+                <select id="plyn-mesic" style="margin:0; flex:1;"></select>
+                <input type="text" inputmode="decimal" id="plyn-kwh" placeholder="např. 10,55" style="margin:0; width:110px;">
+                <button class="btn" style="width:auto; margin:0; padding:10px 14px; background:var(--primary);" onclick="plynUlozPrepocet()">ULOŽIT</button>
+            </div>
+        </div>
+        <div id="plyn-seznam" style="text-align:left;"></div>
+    </div>
+    <div id="spotreby-elektro" class="hidden">
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">⚡ HLAVNÍ ROZVODNA – spotřeba elektřiny za den (0:00 až 24:00)</h4>
+        <div id="elektro-stav" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Načítám…</div>
+        <div id="elektro-mesice" style="text-align:left; margin-bottom:10px;"></div>
+        <div id="elektro-seznam" style="text-align:left;"></div>
+    </div>
+    </div>
 </body>
 </html>
