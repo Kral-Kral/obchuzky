@@ -87,7 +87,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.77.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.78.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -3264,7 +3264,7 @@
 
     const CIN_ROLE = ['Technolog hl. strojovna', 'Technolog Wellness', 'Technolog Nový areál'];
     const CIN_NAZVY = { PRANI: 'Praní filtrů', CHLORSOK: 'Chloršok', VLASAKY: 'Vlasáky', SEPARATOR: 'Separátor' };
-    const CIN_FILTRY = { 'F-RELAX': ['F1', 'F2', 'F3', 'F4', 'F5', 'F6'], 'F-RAMPA/KRÁTER': ['F1', 'F2'], 'F-TOBOGÁNY': ['F1', 'F2'] };
+    let cinKatalog = null, cinLetni = false;   // seznam filtrů a stav letních bazénů posílá server (Code.gs, PRANI_KATALOG)
     const CIN_RELAX_MAX_MIN = 15, CIN_RELAX_MAX_FILTRU = 3;
     let cinAktivni = [], cinOffset = 0, cinSpusteno = false, cinBusy = false;
     function cinJeTechnolog() { return CIN_ROLE.indexOf(role) !== -1; }
@@ -3276,6 +3276,8 @@
         if (!d) return;
         if (d.ted) cinOffset = d.ted - Date.now();
         if (Array.isArray(d.aktivni)) cinAktivni = d.aktivni;
+        if (Array.isArray(d.katalog)) { cinKatalog = d.katalog; try { localStorage.setItem('aqm_prani_katalog', JSON.stringify({ k: d.katalog, l: !!d.letni })); } catch (e) {} }
+        if (d.letni !== undefined) cinLetni = !!d.letni;
         cinVykresli();
     }
     async function cinPost(obj) {
@@ -3408,10 +3410,28 @@
     // Okno praní filtrů: výběr filtrů (jen hl. strojovna) a doby 5–30 minut (F-RELAX nejvýš 15 minut a 3 filtry).
     function praniOtevri() {
         const box = document.getElementById('prani-filtry');
-        if (role === 'Technolog hl. strojovna') {
-            box.innerHTML = Object.keys(CIN_FILTRY).map(sk => '<div style="color:#9cc9e8; font-weight:bold; margin:10px 0 4px;">' + escapeHtml(sk) + (sk === 'F-RELAX' ? ' (nejvýš 3 filtry a 15 min)' : '') + '</div>' +
-                '<div style="display:flex; flex-wrap:wrap; gap:8px;">' + CIN_FILTRY[sk].map(f => '<label style="display:flex; align-items:center; gap:6px; background:#222; border-radius:8px; padding:10px 14px; color:#fff; font-size:18px;"><input type="checkbox" class="prani-f" value="' + escapeHtml(sk + ' ' + f) + '" onchange="praniPrepocti()" style="width:22px; height:22px;">' + escapeHtml(f) + '</label>').join('') + '</div>').join('');
-        } else box.innerHTML = '<div style="color:#aaa; font-size:14px;">Zvol jen dobu praní.</div>';
+        if (!cinKatalog) { try { const u = JSON.parse(localStorage.getItem('aqm_prani_katalog') || 'null'); if (u && Array.isArray(u.k)) { cinKatalog = u.k; cinLetni = !!u.l; } } catch (e) {} }
+        if (!cinKatalog) {
+            box.innerHTML = '<div style="color:#ff8a80; font-size:15px;">Seznam filtrů se ještě nenačetl. Zavři okno, počkej chvíli na internet a zkus to znovu.</div>';
+        } else {
+            // Nejdřív sekce vlastní role (rozbalená), ostatní jsou sbalené.
+            const serazene = cinKatalog.slice().sort((x, y) => (y.role === role) - (x.role === role));
+            box.innerHTML = serazene.map(sek => {
+                const vlastni = sek.role === role;
+                let h = '<details' + (vlastni ? ' open' : '') + ' style="margin:8px 0; background:#161616; border-radius:10px; padding:6px 10px;"><summary style="color:#9cc9e8; font-weight:bold; font-size:18px; padding:8px 0;">' + escapeHtml(sek.sekce) + (vlastni ? ' ⭐' : '') + '</summary>';
+                sek.polozky.forEach(p => {
+                    const vypnuto = p.letni && !cinLetni;
+                    const hint = (p.relax ? ' <span style="color:#888; font-size:12px;">(nejvýš 3 filtry a 15 min)</span>' : '') + (vypnuto ? ' <span style="color:#ffb74d; font-size:12px;">🌞 letní, odstaveno</span>' : '');
+                    h += '<div style="margin:8px 0 10px;' + (vypnuto ? ' opacity:0.45;' : '') + '">' + (p.k > 1 ? '<div style="color:#ddd; font-size:15px; margin-bottom:4px;">' + escapeHtml(p.n) + hint + '</div>' : '') + '<div style="display:flex; flex-wrap:wrap; gap:8px;">';
+                    for (let i = 1; i <= p.k; i++) {
+                        const hodnota = p.k > 1 ? p.n + ' F' + i : p.n;
+                        h += '<label style="display:flex; align-items:center; gap:6px; background:#222; border-radius:8px; padding:10px 14px; color:#fff; font-size:18px;"><input type="checkbox" class="prani-f" value="' + escapeHtml(hodnota) + '"' + (vypnuto ? ' disabled data-letni="1"' : '') + ' onchange="praniPrepocti()" style="width:22px; height:22px;">' + (p.k > 1 ? 'F' + i : escapeHtml(p.n) + hint) + '</label>';
+                    }
+                    h += '</div></div>';
+                });
+                return h + '</details>';
+            }).join('');
+        }
         document.getElementById('prani-chyba').innerText = '';
         praniPrepocti();
         document.getElementById('prani-modal').style.display = 'flex';
@@ -3420,7 +3440,7 @@
     function praniPrepocti() {
         const vyb = praniVybrane();
         const relax = vyb.filter(x => x.indexOf('F-RELAX') === 0).length;
-        document.querySelectorAll('#prani-filtry .prani-f').forEach(x => { x.disabled = (x.value.indexOf('F-RELAX') === 0 && !x.checked && relax >= CIN_RELAX_MAX_FILTRU); });
+        document.querySelectorAll('#prani-filtry .prani-f').forEach(x => { x.disabled = (x.dataset.letni === '1') || (x.value.indexOf('F-RELAX') === 0 && !x.checked && relax >= CIN_RELAX_MAX_FILTRU); });
         const max = relax > 0 ? CIN_RELAX_MAX_MIN : 30;
         const sel = document.getElementById('prani-doba'), puvodni = parseInt(sel.value) || 10;
         let html = '';
@@ -3432,7 +3452,7 @@
     async function praniPotvrd() {
         const chyba = document.getElementById('prani-chyba');
         const vyb = praniVybrane(), minut = parseInt(document.getElementById('prani-doba').value);
-        if (role === 'Technolog hl. strojovna' && !vyb.length) { chyba.innerText = 'Vyber aspoň jeden filtr.'; return; }
+        if (!vyb.length) { chyba.innerText = 'Vyber aspoň jeden filtr.'; return; }
         if (!navigator.onLine) { chyba.innerText = 'Bez internetu to nejde spustit.'; return; }
         chyba.innerText = '';
         const ok = await cinSpustServer('PRANI', vyb, minut);
