@@ -86,7 +86,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.69.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.70.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -438,6 +438,7 @@
 <div id="profil-ikona" onclick="profilOtevri()" style="display:none; position:fixed; top:calc(env(safe-area-inset-top, 0px) + 4px); left:6px; z-index:3800; width:38px; height:38px; line-height:38px; text-align:center; font-size:24px; border-radius:50%; background:#222; border:2px solid #666; cursor:pointer;">👤</div>
 <div id="profil-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.92); z-index:4100; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">
     <div style="background:#1e1e1e; border:2px solid #555; border-radius:12px; padding:20px; width:100%; max-width:420px; text-align:center; box-sizing:border-box;">
+        <div id="profil-testr-vyber" style="display:none; margin-bottom:10px; text-align:left; color:#ffc107; font-size:13px;">Náhled jako skutečný technik (jen zobrazení, nic se neukládá):<select id="profil-testr-select" onchange="testrJakoZmen(this.value)" style="margin:6px 0 0; width:100%;"></select></div>
         <div id="profil-jmeno" style="color:#aaa; font-size:15px; margin-bottom:6px;"></div>
         <div id="profil-smajlik" style="font-size:72px; line-height:1.1;">👤</div>
         <div id="profil-procenta" style="display:none; color:#fff; font-size:40px; font-weight:bold; line-height:1.1; margin-top:4px;"></div>
@@ -2289,11 +2290,14 @@
         return { ikona: '😡', barva: '#f44336' };
     }
     let profilData = null;
+    let testrJako = '';
+    function profilJmeno() { return (tech === TESTR_JMENO && testrJako) ? testrJako : tech; }
+    function testrJakoZmen(j) { testrJako = j || ''; profilNacti().then(() => { if (document.getElementById('profil-modal').style.display === 'flex') profilOtevri(true); }); }
     // Smajlík a pruh se řídí průběžným procentem (běžící směna, jinak poslední dokončená). Text vyhodnocení se ukáže až po skončení směny
     // a za celý minulý měsíc; během směny jen smajlík.
     function profilVykresli(pct, popisek, ukazDemo, textSmeny, textMesice, procentaText) {
         const v = hodVzhled(pct);
-        document.getElementById('profil-jmeno').textContent = tech;
+        document.getElementById('profil-jmeno').textContent = profilJmeno();
         document.getElementById('profil-smajlik').textContent = v.ikona;
         document.getElementById('profil-mesic').textContent = popisek || '';
         const pp = document.getElementById('profil-procenta'); pp.textContent = procentaText || ''; pp.style.display = procentaText ? 'block' : 'none'; if (procentaText) pp.style.color = v.barva;
@@ -2310,7 +2314,7 @@
     }
     async function profilNacti() {
         try {
-            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'my_rating', technician: tech, pin: authPin, role: role }) }, 15000);
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'my_rating', technician: tech, pin: authPin, role: role, jakoTechnik: (tech === TESTR_JMENO ? testrJako : '') }) }, 15000);
             const d = await r.json();
             if (d.status !== 'OK' || !d.rating) return;
             profilData = d.rating;
@@ -2329,7 +2333,7 @@
             return '<div style="display:flex; justify-content:space-between; gap:8px;"><span>' + escapeHtml(x.nazev) + (x.stav === 'probíhá' ? ' (probíhá)' : '') + '</span><span style="color:' + v.barva + '; font-weight:bold;">' + v.ikona + ' ' + escapeHtml(String(x.procento)) + ' %</span></div>';
         }).join('');
     }
-    function profilOtevri() {
+    function profilOtevri(bezNacteni) {
         const d = profilData || {}, z = d.ziva || {}, sm = d.smena || {}, me = d.mesic || {};
         let popisek = '', text = '', mesicText = '', procenta = '';
         if (d.bezi) {
@@ -2338,14 +2342,20 @@
             procenta = z.data ? (z.procento + ' %') : '';
         } else {
             popisek = sm.data ? ('Vyhodnocení: ' + sm.nazev) : '';
-            text = sm.data ? hodText(sm.procento, tech) : 'Hodnocení zatím není k dispozici.';
+            text = sm.data ? hodText(sm.procento, profilJmeno()) : 'Hodnocení zatím není k dispozici.';
             procenta = sm.data ? (sm.procento + ' %') : '';
-            mesicText = me.data ? ('Minulý měsíc (' + me.nazev + '): ' + me.procento + ' %' + String.fromCharCode(10) + hodText(me.procento, tech)) : '';
+            mesicText = me.data ? ('Minulý měsíc (' + me.nazev + '): ' + me.procento + ' %' + String.fromCharCode(10) + hodText(me.procento, profilJmeno())) : '';
         }
         profilVykresli(z.data ? z.procento : null, popisek, tech === TESTR_JMENO, text, mesicText, procenta);
         profilSmenyVykresli(d.smeny || []);
+        const tv = document.getElementById('profil-testr-vyber');
+        if (tech === TESTR_JMENO) {
+            tv.style.display = 'block';
+            const sel = document.getElementById('profil-testr-select');
+            sel.innerHTML = '<option value="">(žádný, jen Testr)</option>' + (d.testrSeznam || []).map(j => '<option value="' + escapeHtml(j) + '"' + (j === testrJako ? ' selected' : '') + '>' + escapeHtml(j) + '</option>').join('');
+        } else tv.style.display = 'none';
         document.getElementById('profil-modal').style.display = 'flex';
-        profilNacti();
+        if (!bezNacteni) profilNacti().then(() => { if (document.getElementById('profil-modal').style.display === 'flex') profilOtevri(true); });
     }
     function profilZavri() { document.getElementById('profil-modal').style.display = 'none'; }
     function profilSpust() {
