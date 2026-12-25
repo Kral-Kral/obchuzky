@@ -80,14 +80,14 @@
     <button class="tab-btn" id="nav-sch" onclick="showTab('schudky')"><svg viewBox="0 0 24 24"><path d="M7 2h2v20H7zM15 2h2v20h-2zM9 5h6v2H9zM9 10h6v2H9zM9 15h6v2H9zM9 20h6v2H9z"/></svg>SCHŮDKY</button>
     <button class="tab-btn" id="nav-iss" onclick="showTab('zavady')"><svg viewBox="0 0 24 24"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.5 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>ZÁVADA/INFO</button>
     <button class="tab-btn hidden" id="nav-odecty" onclick="showTab('odecty')"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>ODEČTY</button>
-    <button class="tab-btn hidden" id="nav-uk" onclick="showTab('ukoly')"><svg viewBox="0 0 24 24"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>ÚKOLY</button>
+    <button class="tab-btn hidden" id="nav-uk" onclick="showTab('ukoly')"><svg viewBox="0 0 24 24"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>ÚKOLY<span id="uk-badge" class="hidden" style="background:#d50000; color:#fff; border-radius:10px; font-size:11px; padding:1px 6px; margin-left:4px;">0</span></button>
     <button class="tab-btn hidden" id="nav-filtr" onclick="showTab('filtr')"><svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>FILTR E.ON</button>
     <button class="tab-btn hidden" id="nav-cin" onclick="showTab('cinnosti')"><svg viewBox="0 0 24 24"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>ČINNOSTI</button>
 </div>
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.73.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.74.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -127,17 +127,29 @@
         <button class="btn" id="boss-tab-btn-hod" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('hod')">📊 HODNOCENÍ</button>
         <button class="btn" id="boss-tab-btn-tol" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('tol')">⚙️ TOLERANCE</button>
         <button class="btn" id="boss-tab-btn-plyn" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('plyn')">🔥 PLYN</button>
-        <button class="btn" id="boss-tab-btn-uk" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('uk')">✅ ÚKOLY SMĚN</button>
     </div>
 
     <div id="boss-tab-board">
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🚀 ZADAT ÚKOL</h4>
-        <div id="tech-checkboxes" class="tech-grid"></div>
-        <textarea id="boss-task-text" style="min-height:180px;" placeholder="Zadej úkol..."></textarea>
+        <div style="display:flex; gap:8px; margin-bottom:8px;">
+            <label class="tech-item" style="flex:1;"><input type="radio" name="uk-cil" value="LIDE" checked onchange="ukBossCilZmena()"> 👤 Konkrétní lidé<br><span style="font-size:11px; color:#888;">vyskakovací okno</span></label>
+            <label class="tech-item" style="flex:1;"><input type="radio" name="uk-cil" value="SMENA" onchange="ukBossCilZmena()"> 👥 Celá směna<br><span style="font-size:11px; color:#888;">seznam v záložce Úkoly</span></label>
+        </div>
+        <div id="uk-cil-lide"><div id="tech-checkboxes" class="tech-grid"></div></div>
+        <div id="uk-cil-smena" class="hidden" style="margin-bottom:8px;">
+            <div style="display:flex; gap:8px; margin-bottom:6px;">
+                <select id="uk-smena" style="flex:1; padding:10px; background:#111; color:#fff; border:1px solid #444; border-radius:6px;"><option value="D">☀️ Denní směna</option><option value="N">🌙 Noční směna</option></select>
+                <input type="date" id="uk-datum" style="flex:1; padding:10px; background:#111; color:#fff; border:1px solid #444; border-radius:6px;">
+            </div>
+            <div style="font-size:12px; color:#888; text-align:left;">Každý úkol napiš na nový řádek, z každého řádku bude samostatný úkol. Zkušební provoz: úkoly směny zatím vidí jen účet Testr.</div>
+        </div>
+        <textarea id="boss-task-text" style="min-height:140px;" placeholder="Zadej úkol..."></textarea>
         <button id="btn-boss-task" class="btn" style="background:var(--success);" onclick="submitBossTask()">🚀 ODESLAT ÚKOL</button>
-        <h4 style="margin:18px 0 5px; text-align:left; color:#ccc;">👁 KDO PŘEČETL ÚKOL</h4>
-        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:6px;">Přečteno = technik stiskl „OK ROZUMÍM“ nebo úkol rovnou uzavřel (HOTOVO / NELZE).</div>
+        <h4 style="margin:18px 0 5px; text-align:left; color:#ccc;">📋 ÚKOLY A JEJICH SCHVALOVÁNÍ</h4>
+        <div id="ukoly-souhrn" style="font-size:13px; color:#9cc9e8; text-align:left; margin-bottom:6px;"></div>
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:6px;">Technik úkol označí HOTOVO, nebo NELZE s důvodem. U technika zůstává v počítadle, dokud ho tady nepřijmeš. Můžeš ho přijmout, vrátit s doplněním, dát srážku, nebo nevyřešený úkol přesunout na další směnu či na konkrétní lidi.</div>
         <div id="ukoly-stav" style="text-align:left; font-size:14px;"></div>
+        <button class="btn" style="background:#333;" onclick="ukolyStavNacti(true)">🔄 OBNOVIT</button>
     </div>
 
     <div id="boss-tab-msg" class="hidden">
@@ -260,19 +272,6 @@
         <button class="btn" style="background:#7a1a14;" onclick="zavadySmazHotove()">🗑 SMAZAT VŠECHNA INFO A VYŘEŠENÉ</button>
     </div>
 
-    <div id="boss-tab-uk" class="hidden">
-        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Napiš úkoly pro směnu (každý úkol na nový řádek). Technik je odškrtne zelenou fajfkou, nebo červeným křížkem s časem. Pak je tady zkontroluješ: V POŘÁDKU, nebo SRÁŽKA (částka a důvod se zapíšou do sloupce Ruční srážky v měsíčním listu srážek).</div>
-        <div style="display:flex; gap:8px; margin-bottom:8px;">
-            <select id="uk-smena" style="flex:1; padding:10px; background:#111; color:#fff; border:1px solid #444; border-radius:6px;"><option value="D">☀️ Denní směna</option><option value="N">🌙 Noční směna</option></select>
-            <input type="date" id="uk-datum" style="flex:1; padding:10px; background:#111; color:#fff; border:1px solid #444; border-radius:6px;">
-        </div>
-        <textarea id="uk-texty" rows="5" placeholder="Jeden úkol na jeden řádek, např.&#10;Vyměnit prázdné lahve v chlorovně&#10;Vyčistit předfiltry" style="width:100%; box-sizing:border-box; padding:10px; background:#111; color:#fff; border:1px solid #444; border-radius:6px; font-size:15px;"></textarea>
-        <button class="btn" style="background:#1a5c27;" onclick="ukolySmenPridat()">➕ ZADAT ÚKOLY</button>
-        <div id="uk-boss-stav" style="font-size:13px; color:#9cc9e8; text-align:left; margin:4px 0;"></div>
-        <div id="uk-boss-seznam" style="text-align:left;"></div>
-        <button class="btn" style="background:#333;" onclick="ukolySmenBossNacti()">🔄 OBNOVIT</button>
-    </div>
-
     <div id="boss-tab-hod" class="hidden">
         <div id="hod-info" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;"></div>
         <div id="hod-seznam" style="text-align:left;"></div>
@@ -311,11 +310,10 @@
     <button id="odc-banner" class="btn hidden" style="background:#8a6d00; border:2px solid var(--warning);" onclick="showTab('odecty')">📟 Dnešní odečty ještě nejsou zapsané – klepni zde</button>
     <button id="btn-roster" class="btn hidden" style="background:#3a3a6a;" onclick="rosterOtevri()">👥 KDO JE DNES NA SMĚNĚ</button>
     <button id="btn-refresh" class="btn" style="background:#1a4a4a;" onclick="manualRefresh()">🔄 AKTUALIZOVAT</button>
-    <button id="task-bubble" class="hidden" onclick="showPendingTask()" style="position:fixed; bottom:80px; right:16px; width:62px; height:62px; border-radius:50%; background:var(--warning); color:#000; border:3px solid #fff; font-size:26px; z-index:1001; box-shadow:0 2px 10px rgba(0,0,0,0.6); cursor:pointer;">📋</button>
     <div id="task-box" class="card" style="display:none; border:5px solid var(--warning);">
         <div style="font-weight: bold; color: var(--warning); margin-bottom: 5px;">⚠️ POZOR - NOVÝ ÚKOL ⚠️</div>
         <div id="task-text" style="margin: 10px 0; font-size: 24px; color: white;"></div>
-        <button class="btn" style="background:var(--primary);" onclick="ackTask()">OK ROZUMÍM (2H ZTLUMIT)</button>
+        <button class="btn" style="background:var(--primary);" onclick="ackTask()">OK ROZUMÍM</button>
         <div style="display:flex; gap:5px;">
             <button class="btn btn-hold" style="background:#1a5c27;" ontouchstart="startHold(event, 'HOTOVO', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'HOTOVO', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress" id="prog-h"></div>HOTOVO</button>
             <button class="btn btn-hold" style="background:#7a1a14;" ontouchstart="startHold(event, 'NELZE', null, 3.33)" ontouchend="stopHold()" onmousedown="startHold(event, 'NELZE', null, 3.33)" onmouseup="stopHold()"><div class="hold-progress" id="prog-n"></div>NELZE</button>
@@ -383,10 +381,10 @@
 </div>
 <div id="tab-ukoly" class="hidden" style="padding-bottom:70px;">
     <div class="card" style="border:2px solid #4a7a9a;">
-        <h3 style="color:#4aa3e0; margin-bottom:4px;">✅ ÚKOLY SMĚNY</h3>
-        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Úkoly od vedoucího pro denní a noční směnu. U každého úkolu klepni na ✅ HOTOVO, nebo na ❌ NELZE (u NELZE vždy napiš důvod). Zapíše se tvoje jméno a čas. Tlačítkem 📸 pošleš fotku a zprávu k úkolu e-mailem. Vedoucí práci po směně zkontroluje.</div>
+        <h3 style="color:#4aa3e0; margin-bottom:4px;">✅ ÚKOLY</h3>
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Tady jsou všechny tvoje úkoly a úkoly právě probíhající směny. Číslo u záložky ukazuje, kolik jich ještě nemáš uzavřených. U každého klepni na ✅ HOTOVO, nebo ❌ NELZE (vždy napiš důvod). Úkol se z počítadla odečte, až odpověď přijme vedoucí. Když ji nepřijme, úkol se ti vrátí s doplněním. Tlačítkem 📸 pošleš k úkolu fotku a zprávu e-mailem.</div>
         <div id="uk-seznam" style="text-align:left;"></div>
-        <button class="btn" style="background:#333;" onclick="ukolySmenNacti()">🔄 OBNOVIT</button>
+        <button class="btn" style="background:#333;" onclick="ukolyMojeNacti()">🔄 OBNOVIT</button>
     </div>
 </div>
 <div id="tab-cinnosti" class="hidden" style="padding-bottom:70px;">
@@ -883,7 +881,7 @@
         document.getElementById('nav-cin').classList.toggle('active', t==='cinnosti');
         document.getElementById('nav-filtr').classList.toggle('active', t==='filtr');
         document.getElementById('nav-uk').classList.toggle('active', t==='ukoly');
-        if (t === 'ukoly') { try { ukolySmenNacti(); } catch (e) {} }
+        if (t === 'ukoly') { try { ukolyMojeNacti(); } catch (e) {} }
         if (t === 'cinnosti') { try { cinnostiNacti(); } catch (e) {} }
         if (t === 'zavady') { try { mojeZavadyNacti(); } catch (e) {} }
         if(t!=='schudky') stopLadderScanner();
@@ -904,9 +902,6 @@
         document.getElementById('boss-tab-mp').classList.toggle('hidden', t !== 'mp');
         document.getElementById('boss-tab-bat').classList.toggle('hidden', t !== 'bat');
         document.getElementById('boss-tab-plyn').classList.toggle('hidden', t !== 'plyn');
-        document.getElementById('boss-tab-uk').classList.toggle('hidden', t !== 'uk');
-        document.getElementById('boss-tab-btn-uk').style.background = (t === 'uk') ? 'var(--primary)' : '#333';
-        if (t === 'uk') ukolySmenBossNacti();
         document.getElementById('boss-tab-btn-plyn').style.background = (t === 'plyn') ? 'var(--primary)' : '#333';
         if (t === 'plyn') plynNacti();
         document.getElementById('boss-tab-btn-bat').style.background = (t === 'bat') ? 'var(--primary)' : '#333';
@@ -1156,7 +1151,7 @@
             grid.innerHTML = "";
             const naplnSeznam = (seznam) => {
                 grid.innerHTML = "";
-                seznam.forEach(name => {
+                (seznam.indexOf('Testr') === -1 ? seznam.concat(['Testr']) : seznam).forEach(name => {
                     grid.innerHTML += `<label class="tech-item"><input type="checkbox" name="target-tech" value="${escapeHtml(name)}"> ${escapeHtml(name)}</label>`;
                 });
                 try { osobNaplnJmena(seznam); } catch (e) {}
@@ -1854,23 +1849,113 @@
         } catch (e) { playErr(); alert('Úkol se nepodařilo zrušit: ' + chybaText(e)); }
         ukolyStavNacti();
     }
-    async function ukolyStavNacti() {
+    // ===== SLOUČENÉ ÚKOLY: přehled a rozhodování vedoucího =====
+    let ukFormOtevren = false;
+    async function ukApi(obj) {
+        const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ technician: tech, pin: authPin }, obj)) }, 20000);
+        return await r.json();
+    }
+    function ukDatumText(iso) { const p = String(iso || '').split('-'); return p.length === 3 ? (+p[2]) + '. ' + (+p[1]) + '.' : String(iso || ''); }
+    function ukSmenaText(k) { return (k === 'N' ? '🌙 noční směna' : '☀️ denní směna'); }
+    function ukTechSeznam() { let sz = []; try { sz = JSON.parse(localStorage.getItem('aqm_techlist') || '[]') || []; } catch (e) {} sz = sz.filter(n => n); if (sz.indexOf('Testr') === -1) sz.push('Testr'); return sz; }
+    const UK_FAZE = { 'K SCHVÁLENÍ': ['#ffd54f', '🕓 K SCHVÁLENÍ'], 'PO TERMÍNU': ['#ff8a80', '⏰ PO TERMÍNU'], 'VRÁCENO': ['#ffb74d', '↩ VRÁCENO'], 'ČEKÁ': ['#9cc9e8', '⏳ ČEKÁ'], 'UZAVŘENO': ['#7CFC9A', '✔ UZAVŘENO'], 'ZRUŠENO': ['#888', '🚫 ZRUŠENO'] };
+    const UK_PORADI = { 'K SCHVÁLENÍ': 0, 'PO TERMÍNU': 1, 'VRÁCENO': 2, 'ČEKÁ': 3, 'UZAVŘENO': 4, 'ZRUŠENO': 5 };
+    function ukBossKarta(u) {
+        const f = UK_FAZE[u.faze] || ['#aaa', u.faze], rid = u.radek;
+        const kdo = u.typ === 'SMĚNA' ? ('👥 ' + ukSmenaText(u.smena) + ' ' + ukDatumText(u.datum) + (u.jmeno ? ' · odpověděl(a) ' + u.jmeno : '')) : ('👤 ' + (u.jmeno || '?') + (u.spol ? ' (společně s ' + u.spol + ')' : ''));
+        let h = '<div id="ukc-' + rid + '" data-id="' + escapeHtml(u.id) + '" data-radek="' + rid + '" data-jmeno="' + escapeHtml(u.jmeno) + '" data-text="' + escapeHtml(u.text) + '" style="background:#111; border-radius:6px; padding:8px; margin-bottom:8px; border-left:4px solid ' + f[0] + ';">';
+        h += '<div style="font-size:12px; color:' + f[0] + '; font-weight:bold;">' + f[1] + ' <span style="color:#999; font-weight:normal;">· ' + escapeHtml(kdo) + '</span></div>';
+        h += '<div style="font-size:15px; margin:3px 0; color:#fff;">' + escapeHtml(u.text) + '</div>';
+        h += '<div style="font-size:12px; color:#777;">Zadal(a) ' + escapeHtml(u.zadal) + ' · ' + escapeHtml(u.zadano) + '</div>';
+        if (u.stav) h += '<div style="font-size:13px; margin-top:3px; color:' + (u.stav === 'HOTOVO' ? '#7CFC9A' : (u.stav === 'NELZE' ? '#ff8a80' : '#888')) + ';">' + (u.stav === 'HOTOVO' ? '✅ HOTOVO' : (u.stav === 'NELZE' ? '❌ NELZE' : u.stav)) + (u.odp ? ' · ' + escapeHtml(u.odp) : '') + (u.pozn ? '<br>Důvod: ' + escapeHtml(u.pozn) : '') + '</div>';
+        else if (u.precetl) h += '<div style="font-size:12px; color:#9cc9e8; margin-top:3px;">👁 přečetl(a) ' + escapeHtml(u.casPrecteni) + '</div>';
+        if (u.rozh === 'VRÁCENO' && u.info) h += '<div style="font-size:12px; color:#ffb74d; margin-top:3px;">↩ Tvoje doplnění pro technika: ' + escapeHtml(u.info) + '</div>';
+        if (u.rozh === 'SRÁŽKA') h += '<div style="font-size:12px; color:#ff9800; margin-top:3px;">✖ Srážka ' + u.srazka + ' Kč (' + escapeHtml(u.srazPro) + ') – ' + escapeHtml(u.info) + ' · ' + escapeHtml(u.rozhKdo) + ' ' + escapeHtml(u.rozhCas) + '</div>';
+        if (u.rozh === 'AKCEPTOVÁNO') h += '<div style="font-size:12px; color:#7CFC9A; margin-top:3px;">✔ Akceptoval(a) ' + escapeHtml(u.rozhKdo) + ' ' + escapeHtml(u.rozhCas) + '</div>';
+        if (u.rozh === 'PŘESUNUTO') h += '<div style="font-size:12px; color:#9cc9e8; margin-top:3px;">➡ ' + escapeHtml(u.info) + ' · ' + escapeHtml(u.rozhKdo) + '</div>';
+        if (u.foto) h += '<div style="font-size:12px; color:#888; margin-top:2px;">📧 foto/zpráva: ' + escapeHtml(u.foto) + '</div>';
+        const b = (txt, bg, fn) => '<button class="btn" style="flex:1 1 30%; margin:0; padding:8px 2px; font-size:12px; background:' + bg + ';" onclick="' + fn + '">' + txt + '</button>';
+        let tl = '';
+        if (u.faze === 'K SCHVÁLENÍ') tl = b('✔ AKCEPTOVAT', '#1a5c27', "ukBossAkceRychle(" + rid + ",'AKCEPTOVAT')") + b('↩ VRÁTIT', '#555', "ukForm(" + rid + ",'vratit')") + b('✖ SRÁŽKA', '#8a4b00', "ukForm(" + rid + ",'srazka')");
+        else if (u.faze === 'PO TERMÍNU') tl = b('✔ UZAVŘÍT BEZ SRÁŽKY', '#1a5c27', "ukBossAkceRychle(" + rid + ",'AKCEPTOVAT')") + b('✖ SRÁŽKA', '#8a4b00', "ukForm(" + rid + ",'srazka')") + b('➡ PŘESUNOUT', '#0b5c9e', "ukForm(" + rid + ",'presun')") + b('↩ VRÁTIT', '#555', "ukForm(" + rid + ",'vratit')");
+        else if (u.faze === 'VRÁCENO') tl = b('✔ UZAVŘÍT', '#1a5c27', "ukBossAkceRychle(" + rid + ",'AKCEPTOVAT')") + b('✖ SRÁŽKA', '#8a4b00', "ukForm(" + rid + ",'srazka')") + b('➡ PŘESUNOUT', '#0b5c9e', "ukForm(" + rid + ",'presun')");
+        else if (u.faze === 'ČEKÁ') tl = b('🚫 ZRUŠIT', '#6d1b1b', "ukolZrusit(document.getElementById('ukc-" + rid + "'))");
+        else if (u.faze === 'UZAVŘENO' && u.rozh !== 'PŘESUNUTO') tl = b('↩ VRÁTIT', '#555', "ukForm(" + rid + ",'vratit')") + b('✖ SRÁŽKA', '#8a4b00', "ukForm(" + rid + ",'srazka')");
+        if (tl) h += '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">' + tl + '</div>';
+        const inp = 'width:100%; box-sizing:border-box; padding:8px; margin-bottom:4px; background:#222; color:#fff; border:1px solid #444; border-radius:6px;';
+        const kdoSel = u.srazPro || u.jmeno || '';
+        const moznosti = '<option value="">– vyber technika –</option>' + ukTechSeznam().map(n => '<option value="' + escapeHtml(n) + '"' + (n === kdoSel ? ' selected' : '') + '>' + escapeHtml(n) + '</option>').join('');
+        h += '<div id="ukf-vratit-' + rid + '" class="hidden uk-form" style="margin-top:6px;"><textarea id="ukf-vratit-info-' + rid + '" placeholder="Co má technik doplnit nebo udělat jinak?" style="' + inp + ' min-height:60px;"></textarea>'
+            + '<button class="btn" style="background:#555; margin:0;" onclick="ukBossOdeslat(' + rid + ',\'VRATIT\')">↩ VRÁTIT TECHNIKOVI</button></div>';
+        h += '<div id="ukf-srazka-' + rid + '" class="hidden uk-form" style="margin-top:6px;"><select id="ukf-srazka-komu-' + rid + '" style="' + inp + '">' + moznosti + '</select>'
+            + '<input id="ukf-srazka-kc-' + rid + '" type="number" min="1" max="20000" inputmode="numeric" placeholder="Částka v Kč" style="' + inp + '">'
+            + '<input id="ukf-srazka-duvod-' + rid + '" type="text" maxlength="300" placeholder="Důvod srážky" style="' + inp + '">'
+            + '<button class="btn" style="background:#8a4b00; margin:0;" onclick="ukBossOdeslat(' + rid + ',\'SRAZKA\')">💾 ZAPSAT SRÁŽKU</button></div>';
+        h += '<div id="ukf-presun-' + rid + '" class="hidden uk-form" style="margin-top:6px;"><select id="ukf-presun-cil-' + rid + '" onchange="document.getElementById(\'ukf-presun-lide-' + rid + '\').classList.toggle(\'hidden\', this.value !== \'LIDE\')" style="' + inp + '"><option value="DALSI_SMENA">➡ Na další směnu</option><option value="LIDE">👤 Na konkrétní lidi (vyskakovací okno)</option></select>'
+            + '<div id="ukf-presun-lide-' + rid + '" class="hidden tech-grid">' + ukTechSeznam().map(n => '<label class="tech-item"><input type="checkbox" name="ukp-' + rid + '" value="' + escapeHtml(n) + '"> ' + escapeHtml(n) + '</label>').join('') + '</div>'
+            + '<div style="font-size:12px; color:#888; margin:4px 0;">Volitelně zároveň srážka (nech prázdné, když ji nechceš):</div>'
+            + '<select id="ukf-presun-komu-' + rid + '" style="' + inp + '">' + moznosti + '</select>'
+            + '<input id="ukf-presun-kc-' + rid + '" type="number" min="1" max="20000" inputmode="numeric" placeholder="Částka srážky v Kč" style="' + inp + '">'
+            + '<input id="ukf-presun-duvod-' + rid + '" type="text" maxlength="300" placeholder="Důvod srážky" style="' + inp + '">'
+            + '<button class="btn" style="background:#0b5c9e; margin:0;" onclick="ukBossOdeslat(' + rid + ',\'PRESUNOUT\')">➡ PŘESUNOUT</button></div>';
+        return h + '</div>';
+    }
+    function ukForm(rid, mode) {
+        ['vratit', 'srazka', 'presun'].forEach(m => { const el = document.getElementById('ukf-' + m + '-' + rid); if (el) { if (m === mode) { el.classList.toggle('hidden'); } else el.classList.add('hidden'); } });
+        ukFormOtevren = !!document.querySelector('#ukoly-stav .uk-form:not(.hidden)');
+    }
+    async function ukBossRozhodni(rid, obj) {
+        const id = document.getElementById('ukc-' + rid).dataset.id;
+        try {
+            const d = await ukApi(Object.assign({ type: 'ukol_rozhodnout', id: id }, obj));
+            if (d.status !== 'OK') { alert(d.message || ('Chyba: ' + d.status)); return; }
+            playOk();
+        } catch (e) { alert('Chyba: ' + chybaText(e)); return; }
+        ukFormOtevren = false;
+        ukolyStavNacti(true);
+    }
+    function ukBossAkceRychle(rid, akce) { ukBossRozhodni(rid, { akce: akce }); }
+    function ukBossOdeslat(rid, akce) {
+        const v = id => (document.getElementById(id) || {}).value || '';
+        if (akce === 'VRATIT') return ukBossRozhodni(rid, { akce: akce, info: v('ukf-vratit-info-' + rid) });
+        if (akce === 'SRAZKA') {
+            if (!v('ukf-srazka-komu-' + rid)) { alert('Vyber technika, kterému se srážka zapíše.'); return; }
+            if (!confirm('Zapsat srážku ' + v('ukf-srazka-kc-' + rid) + ' Kč pro ' + v('ukf-srazka-komu-' + rid) + '?')) return;
+            return ukBossRozhodni(rid, { akce: akce, komu: v('ukf-srazka-komu-' + rid), castka: v('ukf-srazka-kc-' + rid), duvod: v('ukf-srazka-duvod-' + rid) });
+        }
+        const cil = v('ukf-presun-cil-' + rid);
+        const lide = Array.from(document.querySelectorAll('input[name="ukp-' + rid + '"]:checked')).map(c => c.value);
+        if (cil === 'LIDE' && !lide.length) { alert('Vyber alespoň jednoho technika.'); return; }
+        const kc = v('ukf-presun-kc-' + rid);
+        if (kc && !v('ukf-presun-komu-' + rid)) { alert('U srážky vyber technika.'); return; }
+        return ukBossRozhodni(rid, { akce: 'PRESUNOUT', cil: cil, lide: lide, castka: kc, duvod: v('ukf-presun-duvod-' + rid), komu: v('ukf-presun-komu-' + rid) });
+    }
+    async function ukolZrusit(el) {
+        const radek = el.dataset.radek, jmeno = el.dataset.jmeno, text = el.dataset.text;
+        if (!confirm('Opravdu zrušit úkol' + (jmeno ? ' pro ' + jmeno : ' směny') + '?\n\n' + text + '\n\nTechnikovi zmizí z aplikace a nezapočítá se mu.')) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'task_cancel', technician: tech, pin: authPin, radek: radek, jmeno: jmeno, text: text }) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK') { playOk(); }
+            else if (d.status === 'UZ_UZAVRENO') { alert('Úkol už technik uzavřel (HOTOVO / NELZE), nejde zrušit.'); }
+            else { playErr(); alert('Úkol se nepodařilo zrušit. Obnov přehled a zkus to znovu.'); }
+        } catch (e) { playErr(); alert('Úkol se nepodařilo zrušit: ' + chybaText(e)); }
+        ukolyStavNacti(true);
+    }
+    async function ukolyStavNacti(vynutit) {
         const box = document.getElementById('ukoly-stav');
         if (!box) return;
+        if (ukFormOtevren && !vynutit) return;   // nepřepisovat rozepsaný formulář vedoucího
         try {
-            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'task_status', technician: tech, pin: authPin }) }, 20000);
-            const d = await r.json();
+            const d = await ukApi({ type: 'ukol_prehled' });
             if (d.status !== 'OK') { box.innerText = 'Přehled se nepodařilo načíst.'; return; }
-            if (!d.ukoly.length) { box.innerHTML = '<div style="color:#888;">Žádné úkoly.</div>'; return; }
-            box.innerHTML = d.ukoly.map(u => {
-                const ikona = u.stav === 'HOTOVO' ? '✅' : (u.stav === 'NELZE' ? '❌' : (u.stav === 'ZRUŠENO' ? '🚫' : (u.precetl ? '👁' : '⏳')));
-                const barva = u.stav === 'HOTOVO' ? '#7CFC9A' : (u.stav === 'NELZE' ? '#ff8a80' : (u.stav === 'ZRUŠENO' ? '#888' : (u.precetl ? '#9cc9e8' : '#ffb74d')));
-                const stav = u.stav ? (u.stav + (u.casOdpovedi ? ' ' + escapeHtml(u.casOdpovedi) : '')) : (u.precetl ? ('přečetl ' + escapeHtml(u.casPrecteni)) : 'nepřečetl');
-                const txt = u.text.length > 60 ? u.text.substring(0, 60) + '…' : u.text;
-                return '<div style="background:#111; border-radius:6px; padding:6px 8px; margin-bottom:6px; color:' + barva + ';">' + ikona + ' <b>' + escapeHtml(u.jmeno) + '</b> – ' + stav +
-                    '<div style="color:#999; font-size:12px;">' + escapeHtml(u.zadano) + ' · ' + escapeHtml(txt) + (u.poznamka ? ' · ' + escapeHtml(u.poznamka) : '') + '</div>' +
-                    (u.stav ? '' : '<button class="btn" style="background:#6d1b1b; padding:4px 10px; font-size:12px; margin:4px 0 0;" data-radek="' + u.radek + '" data-jmeno="' + escapeHtml(u.jmeno) + '" data-text="' + escapeHtml(u.text) + '" onclick="ukolZrusit(this)">🚫 ZRUŠIT ÚKOL</button>') + '</div>';
-            }).join('');
+            ukBossDatumNastav();
+            if (!d.ukoly.length) { box.innerHTML = '<div style="color:#888;">Žádné úkoly.</div>'; document.getElementById('ukoly-souhrn').textContent = ''; return; }
+            const pocet = f => d.ukoly.filter(u => u.faze === f).length;
+            document.getElementById('ukoly-souhrn').textContent = 'K schválení: ' + pocet('K SCHVÁLENÍ') + ' · Po termínu: ' + pocet('PO TERMÍNU') + ' · Vrácené: ' + pocet('VRÁCENO') + ' · Čekají na odpověď: ' + pocet('ČEKÁ');
+            const radky = d.ukoly.slice().sort((a, b) => (UK_PORADI[a.faze] - UK_PORADI[b.faze]) || (b.radek - a.radek));
+            box.innerHTML = radky.map(ukBossKarta).join('');
+            ukFormOtevren = false;
         } catch (e) { box.innerText = 'Bez spojení, přehled se obnoví, až bude internet.'; }
     }
     function bossStavObnov() {
@@ -2458,140 +2543,71 @@
 
 
 
-    // ===== ÚKOLY SMĚN (pokus): zadání vedoucím, odškrtnutí technikem, kontrola a srážka =====
-    async function ukApi(obj) {
-        const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify(Object.assign({ technician: tech, pin: authPin }, obj)) }, 20000);
-        return await r.json();
+    // ===== ÚKOLY technika (jedna záložka: osobní úkoly i úkoly směny) =====
+    function ukBadge(n) {
+        const el = document.getElementById('uk-badge');
+        if (!el) return;
+        n = Number(n) || 0;
+        el.textContent = n; el.classList.toggle('hidden', n <= 0);
     }
-    function ukDatumText(iso) { const p = String(iso || '').split('-'); return p.length === 3 ? (+p[2]) + '. ' + (+p[1]) + '.' : String(iso || ''); }
-    function ukSmenaText(k) { return (k === 'N' ? '🌙 Noční směna' : '☀️ Denní směna'); }
-    function ukStavHtml(u) {
-        if (u.stav === 'HOTOVO') return '<div style="color:#4caf50; font-size:13px; margin-top:4px;">✅ HOTOVO · ' + escapeHtml(u.oznacil) + ' · ' + escapeHtml(u.oznaceno) + '</div>';
-        if (u.stav === 'NELZE') return '<div style="color:#f44336; font-size:13px; margin-top:4px;">❌ NELZE · ' + escapeHtml(u.oznacil) + ' · ' + escapeHtml(u.oznaceno) + '<br>Důvod: ' + escapeHtml(u.poznamka) + '</div>';
-        return '<div style="color:#ffc107; font-size:13px; margin-top:4px;">⏳ Čeká na odpověď</div>';
+    function ukPopupText(t) {
+        let x = t.text || '';
+        if (t.type === 'SMĚNA') x = '👥 ÚKOL SMĚNY\n\n' + x;
+        if (t.type === 'SPOLEČNÝ' && t.withOthers) x += '\n\n👥 Společně s: ' + t.withOthers;
+        if (t.info) x += '\n\n↩ Vedoucí vrací úkol:\n' + t.info;
+        return x;
     }
-    // Vedoucí vidí kontrolu i srážku. Technik srážku ani částku nevidí, jen větu, že vedoucí neakceptuje důvod.
-    function ukKontrolaHtml(u, jeBoss) {
-        if (jeBoss) {
-            if (!u.kontrola) return '';
-            if (u.kontrola === 'SRÁŽKA') return '<div style="color:#ff9800; font-size:13px; margin-top:4px;">Kontrola: SRÁŽKA ' + (u.srazka ? u.srazka + ' Kč' : '') + (u.srazkaPro ? ' (' + escapeHtml(u.srazkaPro) + ')' : '') + (u.duvod ? ' – ' + escapeHtml(u.duvod) : '') + '</div>';
-            return '<div style="color:#4caf50; font-size:13px; margin-top:4px;">Kontrola: V POŘÁDKU</div>';
+    function ukMojeKarta(u) {
+        const rid = u.radek, mojeOdp = (u.odpovedel === tech);
+        let h = '<div style="background:#111; padding:8px; border-radius:4px; margin-bottom:8px;">';
+        h += '<div style="font-size:12px; color:#9cc9e8;">' + (u.typ === 'SMĚNA' ? '👥 Úkol směny · ' + ukSmenaText(u.smena) + ' ' + escapeHtml(ukDatumText(u.datum)) : '👤 Tvůj úkol' + (u.spol ? ' (společně s ' + escapeHtml(u.spol) + ')' : '')) + '</div>';
+        h += '<div style="font-size:15px; margin:2px 0; color:#fff;">' + escapeHtml(u.text) + '</div>';
+        h += '<div style="font-size:12px; color:#666;">Zadal(a) ' + escapeHtml(u.zadal) + ' · ' + escapeHtml(u.zadano) + '</div>';
+        if (u.faze === 'VRÁCENO') h += '<div style="color:#ffb74d; font-size:13px; margin-top:4px;">↩ ' + escapeHtml(u.vratil || 'Vedoucí') + ' vrací úkol: ' + escapeHtml(u.info || '') + '</div>';
+        if (u.stav === 'HOTOVO') h += '<div style="color:#4caf50; font-size:13px; margin-top:4px;">✅ HOTOVO · ' + (u.odpovedel ? escapeHtml(u.odpovedel) + ' · ' : '') + escapeHtml(u.odp) + '</div>';
+        else if (u.stav === 'NELZE') h += '<div style="color:#f44336; font-size:13px; margin-top:4px;">❌ NELZE · ' + (u.odpovedel ? escapeHtml(u.odpovedel) + ' · ' : '') + escapeHtml(u.odp) + '<br>Důvod: ' + escapeHtml(u.pozn) + '</div>';
+        if (u.faze === 'K SCHVÁLENÍ') h += '<div style="color:#ffd54f; font-size:13px; margin-top:4px;">🕓 Čeká na schválení vedoucím</div>';
+        if (u.faze === 'PO TERMÍNU') h += '<div style="color:#ff8a80; font-size:13px; margin-top:4px;">⏰ Směna skončila, o úkolu rozhodne vedoucí.</div>';
+        if (u.faze === 'UZAVŘENO') {
+            if (u.neakceptuje) h += '<div style="color:#ff9800; font-size:13px; margin-top:4px;">' + escapeHtml(u.neakceptuje) + ' neakceptuje ' + (u.stav === 'NELZE' ? 'uvedený důvod nesplněného úkolu.' : (u.stav === 'HOTOVO' ? 'splnění úkolu.' : 'to, že úkol nebyl splněn.')) + '</div>';
+            else if (u.presunuto) h += '<div style="color:#9cc9e8; font-size:13px; margin-top:4px;">➡ Vedoucí úkol přesunul.</div>';
+            else h += '<div style="color:#4caf50; font-size:13px; margin-top:4px;">✔ Vedoucí ' + (u.akceptoval ? escapeHtml(u.akceptoval) + ' ' : '') + 'úkol uzavřel.</div>';
         }
-        if (u.neakceptuje) return '<div style="color:#ff9800; font-size:13px; margin-top:4px;">' + escapeHtml(u.neakceptuje) + ' neakceptuje ' + (u.stav === 'NELZE' ? 'uvedený důvod nesplněného úkolu.' : 'splnění úkolu.') + '</div>';
-        if (u.kontrola === 'V POŘÁDKU') return '<div style="color:#4caf50; font-size:13px; margin-top:4px;">Vedoucí zkontroloval(a): V POŘÁDKU</div>';
-        return '';
+        const lzeOdpovedet = (u.faze === 'ČEKÁ' || u.faze === 'VRÁCENO' || u.faze === 'PO TERMÍNU') && u.stav === '' && (u.typ === 'SMĚNA' ? true : u.moje);
+        if (lzeOdpovedet) h += '<div style="display:flex; gap:8px; margin-top:6px;">'
+            + '<button class="btn" style="flex:1; margin:0; padding:10px 4px; background:#1a5c27;" onclick="ukMojeOdpoved(' + rid + ',\'HOTOVO\')">✅ HOTOVO</button>'
+            + '<button class="btn" style="flex:1; margin:0; padding:10px 4px; background:#7a1a14;" onclick="ukMojeOdpoved(' + rid + ',\'NELZE\')">❌ NELZE</button></div>';
+        if (u.faze !== 'UZAVŘENO' && (u.moje || u.typ === 'SMĚNA'))
+            h += '<button class="btn" style="background:#0b5c9e; margin:6px 0 0; padding:9px 4px; font-size:13px;" data-id="' + escapeHtml(u.id) + '" data-t="' + escapeHtml(u.text) + '" onclick="ukolySmenFoto(this.dataset.id, this.dataset.t)">📸 FOTO / ZPRÁVA K ÚKOLU (odeslat na mail)</button>' + (u.foto ? '<div style="font-size:12px; color:#888; margin-top:2px;">E-mail: ' + escapeHtml(u.foto) + '</div>' : '');
+        return h + '</div>';
     }
-    function ukSkupiny(ukoly) {
-        const sk = [], mapa = {};
-        ukoly.forEach(u => { const k = u.datum + '|' + u.smena; if (!mapa[k]) { mapa[k] = { datum: u.datum, smena: u.smena, ukoly: [] }; sk.push(mapa[k]); } mapa[k].ukoly.push(u); });
-        return sk;
-    }
-    async function ukolySmenNacti() {
+    async function ukolyMojeNacti() {
         const box = document.getElementById('uk-seznam');
+        if (!box) return;
         box.innerHTML = '<div style="color:#888;">Načítám…</div>';
         try {
-            const d = await ukApi({ type: 'sm_ukol_seznam' });
-            if (d.status === 'VYVOJ') { box.innerHTML = '<div style="color:#888;">' + escapeHtml(d.message || '') + '</div>'; return; }
+            const d = await ukApi({ type: 'ukol_moje' });
             if (d.status !== 'OK') { box.innerHTML = '<div style="color:#f66;">' + (d.status === 'UNAUTHORIZED' ? 'Server tuto funkci nezná. Nahraj nový Code.gs.' : 'Chyba: ' + escapeHtml(String(d.status))) + '</div>'; return; }
-            if (!d.ukoly.length) { box.innerHTML = '<div style="color:#666; padding:8px;">Zatím nejsou žádné úkoly.</div>'; return; }
-            const akt = d.aktualni.datum + '|' + d.aktualni.typ;
-            box.innerHTML = ukSkupiny(d.ukoly).map(g => {
-                const bezi = (g.datum + '|' + g.smena) === akt;
-                return '<div style="margin-bottom:12px;"><div style="font-weight:bold; color:' + (bezi ? '#4aa3e0' : '#888') + '; margin-bottom:4px;">' + ukSmenaText(g.smena) + ' ' + escapeHtml(ukDatumText(g.datum)) + (bezi ? ' (právě probíhá)' : '') + '</div>'
-                    + g.ukoly.map(u => {
-                        const zamceno = !!u.zamceno;
-                        const foto = '<button class="btn" style="background:#0b5c9e; margin:6px 0 0; padding:9px 4px; font-size:13px;" onclick="ukolySmenFoto(\'' + escapeHtml(u.id) + '\', this.dataset.t)" data-t="' + escapeHtml(u.text) + '">📸 FOTO / ZPRÁVA K ÚKOLU (odeslat na mail)</button>' + (u.foto ? '<div style="font-size:12px; color:#888; margin-top:2px;">E-mail: ' + escapeHtml(u.foto) + '</div>' : '');
-                        const tl = zamceno ? '' : '<div style="display:flex; gap:8px; margin-top:6px;">'
-                            + '<button class="btn" style="flex:1; margin:0; padding:10px 4px; background:#1a5c27;" onclick="ukolySmenOznac(\'' + escapeHtml(u.id) + '\',\'HOTOVO\')">✅ HOTOVO</button>'
-                            + '<button class="btn" style="flex:1; margin:0; padding:10px 4px; background:#7a1a14;" onclick="ukolySmenOznac(\'' + escapeHtml(u.id) + '\',\'NESPLNENO\')">❌ NELZE</button></div>'
-                            + (u.stav ? '<button style="background:none; border:none; color:#888; font-size:12px; margin-top:4px;" onclick="ukolySmenOznac(\'' + escapeHtml(u.id) + '\',\'ZPET\')">↩ vrátit zpět</button>' : '');
-                        return '<div style="background:#111; padding:8px; border-radius:4px; margin-bottom:6px;"><div style="font-size:15px;">' + escapeHtml(u.text) + '</div>'
-                            + '<div style="font-size:12px; color:#666;">Zadal(a) ' + escapeHtml(u.zadal) + ' · ' + escapeHtml(u.zadano) + '</div>' + ukStavHtml(u) + ukKontrolaHtml(u, false) + tl + foto + '</div>';
-                    }).join('') + '</div>';
-            }).join('');
+            ukBadge(d.pocet);
+            if (!d.ukoly.length) { box.innerHTML = '<div style="color:#666; padding:8px;">Nemáš žádné úkoly.</div>'; return; }
+            const otevrene = d.ukoly.filter(u => u.patri), ostatni = d.ukoly.filter(u => !u.patri);
+            box.innerHTML = (otevrene.length ? '<div style="font-weight:bold; color:#ffd54f; margin-bottom:4px;">K vyřízení: ' + d.pocet + '</div>' + otevrene.map(ukMojeKarta).join('') : '<div style="color:#4caf50; margin-bottom:6px;">✔ Všechno je vyřízené.</div>')
+                + (ostatni.length ? '<div style="font-weight:bold; color:#888; margin:10px 0 4px;">Ostatní a nedávno uzavřené</div>' + ostatni.map(ukMojeKarta).join('') : '');
         } catch (e) { box.innerHTML = '<div style="color:#f66;">Chyba: ' + escapeHtml(chybaText(e)) + '</div>'; }
     }
-    async function ukolySmenOznac(id, stav) {
-        let poznamka = '';
-        if (stav === 'NESPLNENO') {
-            poznamka = (prompt('Proč úkol nelze splnit? (napiš důvod)') || '').trim();
-            if (poznamka.length < 3) { alert('Důvod je nutné napsat.'); return; }
+    async function ukMojeOdpoved(radek, code) {
+        let zprava = 'HOTOVO';
+        if (code === 'NELZE') {
+            const duvod = (prompt('Proč úkol nelze splnit? (napiš důvod)') || '').trim();
+            if (duvod.length < 3) { alert('Důvod je nutné napsat.'); return; }
+            zprava = 'NELZE: ' + duvod;
         }
         try {
-            const d = await ukApi({ type: 'sm_ukol_oznacit', id: id, stav: stav, poznamka: poznamka });
-            
-            if (d.status !== 'OK') { alert(d.message || ('Chyba: ' + d.status)); }
-        } catch (e) { alert('Chyba: ' + chybaText(e)); }
-        ukolySmenNacti();
-    }
-
-    async function ukolySmenPridat() {
-        const st = document.getElementById('uk-boss-stav');
-        const texty = document.getElementById('uk-texty').value.split('\n').map(x => x.trim()).filter(x => x.length >= 3);
-        if (!texty.length) { st.textContent = 'Napiš alespoň jeden úkol.'; return; }
-        st.textContent = 'Ukládám…';
-        try {
-            const d = await ukApi({ type: 'sm_ukol_pridat', smena: document.getElementById('uk-smena').value, datum: document.getElementById('uk-datum').value, texty: texty });
-            if (d.status !== 'OK') { st.textContent = d.message || ('Chyba: ' + d.status); return; }
-            document.getElementById('uk-texty').value = '';
-            st.textContent = 'Zadáno úkolů: ' + d.pridano;
-            ukolySmenBossNacti();
-        } catch (e) { st.textContent = 'Chyba: ' + chybaText(e); }
-    }
-    async function ukolySmenBossNacti() {
-        const box = document.getElementById('uk-boss-seznam');
-        box.innerHTML = '<div style="color:#888;">Načítám…</div>';
-        try {
-            const d = await ukApi({ type: 'sm_ukol_seznam' });
-            if (d.status !== 'OK') { box.innerHTML = '<div style="color:#f66;">' + (d.status === 'UNAUTHORIZED' ? 'Server tuto funkci nezná. Nahraj nový Code.gs.' : escapeHtml(d.message || String(d.status))) + '</div>'; return; }
-            const di = document.getElementById('uk-datum');
-            if (!di.value) { di.value = d.aktualni.datum; document.getElementById('uk-smena').value = d.aktualni.typ; }
-            if (!d.ukoly.length) { box.innerHTML = '<div style="color:#666; padding:8px;">Zatím nejsou žádné úkoly.</div>'; return; }
-            let seznam = []; try { seznam = JSON.parse(localStorage.getItem('aqm_techlist') || '[]') || []; } catch (e) {}
-            seznam = seznam.filter(n => n); if (seznam.indexOf('Testr') === -1) seznam.push('Testr');   // zkušební provoz
-            box.innerHTML = ukSkupiny(d.ukoly).map(g => '<div style="margin-bottom:12px;"><div style="font-weight:bold; color:#4aa3e0; margin-bottom:4px;">' + ukSmenaText(g.smena) + ' ' + escapeHtml(ukDatumText(g.datum)) + '</div>'
-                + g.ukoly.map(u => {
-                    const kdo = u.srazkaPro || u.oznacil || '';
-                    const moznosti = '<option value="">– vyber technika –</option>' + seznam.map(n => '<option value="' + escapeHtml(n) + '"' + (n === kdo ? ' selected' : '') + '>' + escapeHtml(n) + '</option>').join('');
-                    const sid = escapeHtml(u.id);
-                    return '<div style="background:#111; padding:8px; border-radius:4px; margin-bottom:6px;"><div style="font-size:15px;">' + escapeHtml(u.text) + '</div>'
-                        + ukStavHtml(u) + ukKontrolaHtml(u, true)
-                        + '<div style="display:flex; gap:6px; margin-top:6px;">'
-                        + '<button class="btn" style="flex:1; margin:0; padding:9px 2px; font-size:13px; background:#1a5c27;" onclick="ukolySmenKontrola(\'' + sid + '\',\'OK\')">✔ V POŘÁDKU</button>'
-                        + '<button class="btn" style="flex:1; margin:0; padding:9px 2px; font-size:13px; background:#8a4b00;" onclick="document.getElementById(\'uk-sr-' + sid + '\').classList.toggle(\'hidden\')">✖ SRÁŽKA</button>'
-                        + '<button class="btn" style="flex:0 0 44px; margin:0; padding:9px 2px; font-size:13px; background:#333;" onclick="ukolySmenSmaz(\'' + sid + '\')">🗑</button></div>'
-                        + '<div id="uk-sr-' + sid + '" class="hidden" style="margin-top:6px;">'
-                        + '<select id="uk-sr-komu-' + sid + '" style="width:100%; box-sizing:border-box; padding:8px; margin-bottom:4px; background:#222; color:#fff; border:1px solid #444; border-radius:6px;">' + moznosti + '</select>'
-                        + '<input id="uk-sr-kc-' + sid + '" type="number" min="1" max="20000" inputmode="numeric" placeholder="Částka v Kč" value="' + (u.srazka || '') + '" style="width:100%; box-sizing:border-box; padding:8px; margin-bottom:4px; background:#222; color:#fff; border:1px solid #444; border-radius:6px;">'
-                        + '<input id="uk-sr-duvod-' + sid + '" type="text" maxlength="300" placeholder="Důvod srážky" value="' + escapeHtml(u.duvod || '') + '" style="width:100%; box-sizing:border-box; padding:8px; margin-bottom:4px; background:#222; color:#fff; border:1px solid #444; border-radius:6px;">'
-                        + '<button class="btn" style="background:#8a4b00; margin:0;" onclick="ukolySmenKontrola(\'' + sid + '\',\'SRAZKA\')">💾 ZAPSAT SRÁŽKU</button></div></div>';
-                }).join('') + '</div>').join('');
-        } catch (e) { box.innerHTML = '<div style="color:#f66;">Chyba: ' + escapeHtml(chybaText(e)) + '</div>'; }
-    }
-    async function ukolySmenKontrola(id, verdikt) {
-        const st = document.getElementById('uk-boss-stav');
-        const obj = { type: 'sm_ukol_kontrola', id: id, verdikt: verdikt };
-        if (verdikt === 'SRAZKA') {
-            obj.komu = document.getElementById('uk-sr-komu-' + id).value;
-            obj.castka = document.getElementById('uk-sr-kc-' + id).value;
-            obj.duvod = document.getElementById('uk-sr-duvod-' + id).value;
-            if (!obj.komu) { alert('Vyber technika, kterému se srážka zapíše.'); return; }
-            if (!confirm('Zapsat srážku ' + obj.castka + ' Kč pro ' + obj.komu + '?')) return;
-        }
-        try {
-            const d = await ukApi(obj);
-            if (d.status !== 'OK') { alert(d.message || ('Chyba: ' + d.status)); return; }
-            st.textContent = verdikt === 'OK' ? 'Zkontrolováno: v pořádku.' : 'Srážka zapsána do listu srážek.';
-        } catch (e) { alert('Chyba: ' + chybaText(e)); }
-        ukolySmenBossNacti();
-    }
-    async function ukolySmenSmaz(id) {
-        if (!confirm('Smazat tento úkol ze seznamu?')) return;
-        try {
-            const d = await ukApi({ type: 'sm_ukol_smazat', id: id });
-            if (d.status !== 'OK') alert(d.message || ('Chyba: ' + d.status));
-        } catch (e) { alert('Chyba: ' + chybaText(e)); }
-        ukolySmenBossNacti();
+            const d = await ukApi({ type: 'task_response', code: code, message: zprava, taskRow: radek, role: role });
+            if (d.status === 'ZAMCENO') alert(d.message || 'Úkol už vedoucí uzavřel.');
+            else if (d.status !== 'OK') alert(d.message || ('Chyba: ' + d.status));
+        } catch (e) { alert('Bez spojení: ' + chybaText(e)); }
+        ukolyMojeNacti();
     }
 
     // ===== Svátek dnes a státní svátky (pruh úplně nahoře na všech obrazovkách) =====
@@ -3544,6 +3560,7 @@
             if (d.status === 'OK' && (d.zarizeni === undefined || d.zarizeni === 'OK')) { try { vypadekZpracuj(d.vypadek || null); } catch (e) {} }
             if (d.status === 'OK' && Array.isArray(d.mpSeznam)) { try { mpUloz(d.mpSeznam); } catch (e) {} }
             if (d.osobni && !novaFunkceZakazana()) { osobniPrijata(d.osobni); }
+            if (d.ukolyPocet !== undefined) { try { ukBadge(d.ukolyPocet); } catch (e) {} }
             if (d.task) {
                 // Odolnost proti nesouladu verzí: pokud by backend vrátil úkol ve starém
                 // formátu (obyčejný text), převedeme ho na stejný tvar jako nový formát,
@@ -3552,7 +3569,7 @@
                 // Klíč pro rozpoznání "už jsem tenhle úkol viděl/vyřídil" MUSÍ být podle
                 // jedinečného ID (čísla řádku), ne podle textu úkolu - jinak by appka
                 // považovala dva různé úkoly se stejným textem (např. "Test") za jeden.
-                const taskKey = (taskObj.id !== undefined && taskObj.id !== null) ? ('id:' + taskObj.id) : ('text:' + (taskObj.text || '').trim());
+                const taskKey = ((taskObj.id !== undefined && taskObj.id !== null) ? ('id:' + taskObj.id) : ('text:' + (taskObj.text || '').trim())) + (taskObj.info ? ('|v' + taskObj.info.length + taskObj.info.substr(0, 12)) : '');
                 // Nevyřízený úkol si appka pamatuje VŽDY, i když je právě ztlumený (ACK) -
                 // díky tomu ho technik může kdykoliv znovu otevřít přes bublinu, bez čekání na 2h limit.
                 pendingTaskObj = taskObj;
@@ -3561,11 +3578,7 @@
 
                 if (taskObj.text && taskKey !== handledTaskText && (!snoozedTasks[taskKey] || Date.now() > snoozedTasks[taskKey])) {
                     document.getElementById('task-box').style.display = 'block';
-                    let displayText = taskObj.text;
-                    if (taskObj.type === 'SPOLEČNÝ' && taskObj.withOthers) {
-                        displayText += '\n\n👥 Společně s: ' + taskObj.withOthers;
-                    }
-                    document.getElementById('task-text').innerText = displayText;
+                    document.getElementById('task-text').innerText = ukPopupText(taskObj);
                     currentTaskText = taskKey; startAlarm();
                 }
             } else { pendingTaskObj = null; updateTaskBubble(); document.getElementById('task-box').style.display = 'none'; stopAlarm(); }
@@ -3576,12 +3589,7 @@
         if(queue.length > 0) setTimeout(processQueue, 500);
     }
 
-    function updateTaskBubble() {
-        const bubble = document.getElementById('task-bubble');
-        if (!bubble) return;
-        if (pendingTaskObj) { bubble.classList.remove('hidden'); }
-        else { bubble.classList.add('hidden'); }
-    }
+    function updateTaskBubble() { /* plovoucí bublina zrušena: nevyřízené úkoly ukazuje číslo u záložky ÚKOLY */ }
     async function triggerSystemTaskNotification(msgText) {
   try {
     const cap = window.Capacitor;
@@ -3610,13 +3618,9 @@
     // Otevře nevyřízený úkol kdykoliv, na požádání technika - nezávisle na 2h ztlumení.
     function showPendingTask() {
         if (!pendingTaskObj) return;
-        const taskKey = (pendingTaskObj.id !== undefined && pendingTaskObj.id !== null) ? ('id:' + pendingTaskObj.id) : ('text:' + (pendingTaskObj.text || '').trim());
+        const taskKey = ((pendingTaskObj.id !== undefined && pendingTaskObj.id !== null) ? ('id:' + pendingTaskObj.id) : ('text:' + (pendingTaskObj.text || '').trim())) + (pendingTaskObj.info ? ('|v' + pendingTaskObj.info.length + pendingTaskObj.info.substr(0, 12)) : '');
         document.getElementById('task-box').style.display = 'block';
-        let displayText = pendingTaskObj.text;
-        if (pendingTaskObj.type === 'SPOLEČNÝ' && pendingTaskObj.withOthers) {
-            displayText += '\n\n👥 Společně s: ' + pendingTaskObj.withOthers;
-        }
-        document.getElementById('task-text').innerText = displayText;
+        document.getElementById('task-text').innerText = ukPopupText(pendingTaskObj);
         currentTaskText = taskKey;
         startAlarm();
     }
@@ -3680,7 +3684,7 @@
                 else if(v==='VYPADEK_EL') { odesliVypadekEl(); }
                 else if(v==='GEO_SOS') { addToQueue('SOS', 'SOS', 'SOS ALARM!'); playOk(); alert('SOS odesláno.'); }
                 else if(typeof v === 'string' && v.indexOf('CIN_') === 0) { cinnostiAkce(v); }
-                else {addToQueue('task_response',v,v);document.getElementById('task-box').style.display='none';stopAlarm();pendingTaskObj=null;updateTaskBubble();} 
+                else {addToQueue('task_response',v,v,null,null,null,{taskRow: pendingTaskObj ? pendingTaskObj.id : undefined});document.getElementById('task-box').style.display='none';stopAlarm();pendingTaskObj=null;updateTaskBubble();} 
                 stopHold(); 
             } 
         }, 100); 
@@ -3700,7 +3704,7 @@
         if (!zkontrolujPopis(reason, 'důvod', 'Chybí náhradní díl.')) return;
         document.getElementById('nelze-setup').style.display = 'none';
         document.getElementById('nelze-reason').value = '';
-        addToQueue('task_response', 'NELZE', 'NELZE: ' + reason);
+        addToQueue('task_response', 'NELZE', 'NELZE: ' + reason, null, null, null, { taskRow: pendingTaskObj ? pendingTaskObj.id : undefined });
         document.getElementById('task-box').style.display = 'none';
         pendingTaskObj = null;
         updateTaskBubble();
@@ -4176,15 +4180,44 @@
         finally { vypadekBezi = false; }
     }
 
-    async function submitBossTask() { 
-        const selected = Array.from(document.querySelectorAll('input[name="target-tech"]:checked')).map(cb => cb.value); 
-        const tx = document.getElementById('boss-task-text').value; 
-        if(!tx || !selected.length) return alert("Zadej úkol a technika!"); 
+    function ukBossCilZmena() {
+        const smena = (document.querySelector('input[name="uk-cil"]:checked') || {}).value === 'SMENA';
+        document.getElementById('uk-cil-lide').classList.toggle('hidden', smena);
+        document.getElementById('uk-cil-smena').classList.toggle('hidden', !smena);
+        document.getElementById('boss-task-text').placeholder = smena ? 'Napiš úkoly, každý na nový řádek...' : 'Zadej úkol...';
+        if (smena) ukBossDatumNastav();
+    }
+    function ukAktualniSmena() {
+        const d = new Date(), h = d.getHours();
+        if (h < 7) d.setDate(d.getDate() - 1);
+        const p = n => ('0' + n).slice(-2);
+        return { datum: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), typ: (h >= 7 && h < 19) ? 'D' : 'N' };
+    }
+    function ukBossDatumNastav() {
+        const di = document.getElementById('uk-datum');
+        if (di && !di.value) { const a = ukAktualniSmena(); di.value = a.datum; document.getElementById('uk-smena').value = a.typ; }
+    }
+    async function submitBossTask() {
+        const cil = (document.querySelector('input[name="uk-cil"]:checked') || {}).value || 'LIDE';
+        const tx = document.getElementById('boss-task-text').value.trim();
+        const body = { type: 'add_task', cil: cil, taskText: tx, technician: tech, pin: authPin };
+        let selected = [];
+        if (cil === 'SMENA') {
+            body.smena = document.getElementById('uk-smena').value; body.datum = document.getElementById('uk-datum').value;
+            if (!tx) return alert('Napiš alespoň jeden úkol!');
+        } else {
+            selected = Array.from(document.querySelectorAll('input[name="target-tech"]:checked')).map(cb => cb.value);
+            if (!tx || !selected.length) return alert('Zadej úkol a technika!');
+            body.targetTech = selected;
+        }
         try {
-            await fetch(SCRIPT_URL, {method:'POST', body:JSON.stringify({type:'add_task', targetTech: selected, taskText: tx, technician: tech, pin: authPin})}); 
-            document.getElementById('boss-task-text').value = "";
-            alert(selected.length > 1 ? ("Společný úkol odeslán " + selected.length + " technikům (každý má vlastní nezávislou odpověď).") : "Úkol odeslán!");
-        } catch(e) { alert("Chyba!"); }
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify(body) }, 25000);
+            const d = await r.json();
+            if (d.status !== 'OK') { alert(d.message || ('Chyba: ' + d.status)); return; }
+            document.getElementById('boss-task-text').value = '';
+            alert(cil === 'SMENA' ? ('Úkolů pro směnu zadáno: ' + d.pridano) : (selected.length > 1 ? ('Společný úkol odeslán ' + selected.length + ' technikům (každý má vlastní nezávislou odpověď).') : 'Úkol odeslán!'));
+            ukolyStavNacti(true);
+        } catch (e) { alert('Chyba: ' + chybaText(e)); }
     }
 
     // Potvrzení závady: "ANO, je to závada" / "NE, odeslat jako INFO" / zpět
@@ -4286,7 +4319,7 @@
             localStorage.setItem('snoozed_'+tech, JSON.stringify(snoozedTasks));
             document.getElementById('task-box').style.display = 'none';
             stopAlarm();
-            addToQueue('task_response', 'ACK', 'Úkol ztlumen na 2h');
+            addToQueue('task_response', 'ACK', 'Úkol ztlumen na 2h', null, null, null, { taskRow: pendingTaskObj ? pendingTaskObj.id : undefined });
         }
     }
 
