@@ -86,7 +86,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.68.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.69.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -444,6 +444,7 @@
         <div id="profil-mesic" style="color:#888; font-size:13px; margin:8px 0;"></div>
         <div id="profil-text" style="color:#fff; font-size:19px; line-height:1.4; margin:10px 0 14px;"></div>
         <div style="background:#333; border-radius:6px; height:10px; overflow:hidden; margin-bottom:14px;"><div id="profil-pruh" style="height:100%; width:0%; background:#666;"></div></div>
+        <div id="profil-smeny" style="display:none; text-align:left; color:#ccc; font-size:14px; line-height:1.5; margin-bottom:14px; padding-top:10px; border-top:1px solid #333;"></div>
         <div id="profil-minuly" style="white-space:pre-line; color:#aaa; font-size:14px; line-height:1.4; margin-bottom:14px; padding-top:10px; border-top:1px solid #333;"></div>
         <div id="profil-testr" style="display:none; margin-bottom:12px; font-size:12px; color:#888;"></div>
         <button class="btn" style="background:#333; margin:0;" onclick="profilZavri()">ZAVŘÍT</button>
@@ -2318,12 +2319,23 @@
             const i = document.getElementById('profil-ikona'); i.textContent = v.ikona; i.style.borderColor = v.barva;
         } catch (e) {}
     }
+    // Seznam posledních směn technika: aktuální i minulé, procento je stejné jako v přehledu vedoucích.
+    function profilSmenyVykresli(seznam) {
+        const box = document.getElementById('profil-smeny');
+        if (!seznam.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+        box.style.display = 'block';
+        box.innerHTML = '<div style="color:#888; font-size:13px; margin-bottom:4px;">Moje směny</div>' + seznam.map(x => {
+            const v = hodVzhled(x.procento);
+            return '<div style="display:flex; justify-content:space-between; gap:8px;"><span>' + escapeHtml(x.nazev) + (x.stav === 'probíhá' ? ' (probíhá)' : '') + '</span><span style="color:' + v.barva + '; font-weight:bold;">' + v.ikona + ' ' + escapeHtml(String(x.procento)) + ' %</span></div>';
+        }).join('');
+    }
     function profilOtevri() {
         const d = profilData || {}, z = d.ziva || {}, sm = d.smena || {}, me = d.mesic || {};
         let popisek = '', text = '', mesicText = '', procenta = '';
         if (d.bezi) {
             popisek = 'Právě probíhá: ' + z.nazev + ' (průběžně)';
-            text = 'Vyhodnocení bude po skončení směny.';
+            text = 'Textové vyhodnocení bude po skončení směny.';
+            procenta = z.data ? (z.procento + ' %') : '';
         } else {
             popisek = sm.data ? ('Vyhodnocení: ' + sm.nazev) : '';
             text = sm.data ? hodText(sm.procento, tech) : 'Hodnocení zatím není k dispozici.';
@@ -2331,6 +2343,7 @@
             mesicText = me.data ? ('Minulý měsíc (' + me.nazev + '): ' + me.procento + ' %' + String.fromCharCode(10) + hodText(me.procento, tech)) : '';
         }
         profilVykresli(z.data ? z.procento : null, popisek, tech === TESTR_JMENO, text, mesicText, procenta);
+        profilSmenyVykresli(d.smeny || []);
         document.getElementById('profil-modal').style.display = 'flex';
         profilNacti();
     }
