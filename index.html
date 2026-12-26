@@ -87,7 +87,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.84.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.85.1 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -3021,11 +3021,11 @@
     function spotrebyZavri() { document.getElementById('spotreby-okno').classList.add('hidden'); }
     function spotrebyPrepni(k) {
         spotrebyVybrana = k;
-        ['plyn', 'elektro', 'kgj'].forEach(x => {
+        ['plyn', 'elektro', 'kgj', 'voda'].forEach(x => {
             document.getElementById('spotreby-' + x).classList.toggle('hidden', x !== k);
             document.getElementById('spotreby-btn-' + x).style.background = (x === k) ? 'var(--primary)' : '#333';
         });
-        if (k === 'plyn') plynNacti(); else if (k === 'elektro') elektroNacti(); else if (k === 'kgj') kgjNacti();
+        if (k === 'plyn') plynNacti(); else if (k === 'elektro') elektroNacti(); else if (k === 'kgj') kgjNacti(); else if (k === 'voda') vodaNacti();
     }
     /* ===== PLYN (hlavní plynoměr z FlowBoxu) ===== */
     let plynMesice = [];
@@ -3068,6 +3068,32 @@
             document.getElementById('plyn-kwh').value = '';
             playOk(); plynVykresli(d);
         } catch (e) { alert('Nepodařilo se odeslat. Zkus znovu.'); }
+    }
+
+    /* ===== ODPADNÍ VODA ===== */
+    function vodaVykresli(d) {
+        const stav = document.getElementById('voda-stav');
+        if (d.posledniData) {
+            const stariH = (d.ted - d.posledniData.ms) / 3600000;
+            const barva = stariH > 3.5 ? '#ef5350' : '#81c784';
+            stav.innerHTML = 'Poslední hodina z měřiče: <b style="color:' + barva + ';">' + escapeHtml(d.posledniData.text) + '</b>' + (stariH > 3.5 ? ' – data se delší dobu nenačítají, zkontroluj počítač, který je posílá.' : '');
+        } else stav.innerText = 'Zatím nepřišla žádná data z měřiče.';
+        const m = d.mesice || [];
+        document.getElementById('voda-mesice').innerHTML = m.length ? '<div style="background:#2a2a2a; border-radius:8px; padding:10px;"><div style="font-size:13px; color:#ccc; margin-bottom:4px;"><b>Součet po měsících</b></div><table style="width:100%; border-collapse:collapse; font-size:14px;">' + m.map(x => '<tr style="border-top:1px solid #333;"><td style="padding:6px 0;">' + escapeHtml(x.mesic.substr(5, 2).replace(/^0/, '') + '/' + x.mesic.substr(0, 4)) + (x.nekompletnich ? ' <span style="font-size:11px; color:#888;">(' + x.nekompletnich + ' ' + (x.nekompletnich === 1 ? 'den' : (x.nekompletnich < 5 ? 'dny' : 'dnů')) + ' neúplně)</span>' : '') + '</td><td style="text-align:right;">' + plynCislo(x.kwh, 0) + ' m³</td></tr>').join('') + '</table></div>' : '';
+        if (!d.dny.length) { document.getElementById('voda-seznam').innerHTML = '<div style="color:#888;font-size:13px;">Žádná data.</div>'; return; }
+        document.getElementById('voda-seznam').innerHTML = '<table style="width:100%; border-collapse:collapse; font-size:14px;"><tr style="color:#888; font-size:12px;"><td>Den</td><td style="text-align:right;">m³</td></tr>' + d.dny.map(x => {
+            const dat = x.den.substr(8, 2).replace(/^0/, '') + '.' + x.den.substr(5, 2).replace(/^0/, '') + '.';
+            const barva = x.kompletni ? '#eee' : '#888';
+            return '<tr style="border-top:1px solid #333; color:' + barva + ';"><td style="padding:7px 0;">' + escapeHtml(dat) + (x.kompletni ? '' : ' <span style="font-size:11px;">(probíhá, ' + x.hodin + ' h)</span>') + '</td><td style="text-align:right;">' + plynCislo(x.kwh, 1) + '</td></tr>';
+        }).join('') + '</table>';
+    }
+    async function vodaNacti() {
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'vodaodpad_seznam', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status !== 'OK') { document.getElementById('voda-stav').innerText = d.status === 'UNAUTHORIZED' ? 'Server tuto funkci nezná. Nahraj nový Code.gs.' : 'Nelze načíst.'; return; }
+            vodaVykresli(d);
+        } catch (e) { document.getElementById('voda-stav').innerText = 'Nelze načíst (offline?).'; }
     }
 
     /* ===== PLYN KGJ ===== */
@@ -5101,10 +5127,11 @@
         <h3 style="margin:0; color:var(--success);">📈 SPOTŘEBY</h3>
     </div>
 
-        <div style="display:flex; gap:6px; margin:10px 0;">
-            <button class="btn" id="spotreby-btn-plyn" style="flex:1; width:auto; padding:10px 4px; font-size:14px; margin:0; background:var(--primary);" onclick="spotrebyPrepni('plyn')">🔥 PLYN</button>
-            <button class="btn" id="spotreby-btn-elektro" style="flex:1; width:auto; padding:10px 4px; font-size:14px; margin:0; background:#333;" onclick="spotrebyPrepni('elektro')">⚡ ELEKTŘINA</button>
-            <button class="btn" id="spotreby-btn-kgj" style="flex:1; width:auto; padding:10px 4px; font-size:14px; margin:0; background:#333;" onclick="spotrebyPrepni('kgj')">🏭 PLYN KGJ</button>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin:10px 0;">
+            <button class="btn" id="spotreby-btn-plyn" style="flex:1 1 30%; width:auto; padding:10px 4px; font-size:14px; margin:0; background:var(--primary);" onclick="spotrebyPrepni('plyn')">🔥 PLYN</button>
+            <button class="btn" id="spotreby-btn-elektro" style="flex:1 1 30%; width:auto; padding:10px 4px; font-size:14px; margin:0; background:#333;" onclick="spotrebyPrepni('elektro')">⚡ ELEKTŘINA</button>
+            <button class="btn" id="spotreby-btn-kgj" style="flex:1 1 30%; width:auto; padding:10px 4px; font-size:14px; margin:0; background:#333;" onclick="spotrebyPrepni('kgj')">🏭 PLYN KGJ</button>
+            <button class="btn" id="spotreby-btn-voda" style="flex:1 1 30%; width:auto; padding:10px 4px; font-size:14px; margin:0; background:#333;" onclick="spotrebyPrepni('voda')">💧 ČOV</button>
         </div>
     <div id="spotreby-plyn">
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🔥 HLAVNÍ PLYNOMĚR – spotřeba za plynárenský den (6:00 až 6:00)</h4>
@@ -5130,6 +5157,12 @@
         <div id="kgj-stav" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Načítám…</div>
         <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Přepočet na MWh se bere z karty PLYN (stejné číslo kWh na m³).</div>
         <div id="kgj-seznam" style="text-align:left;"></div>
+    </div>
+    <div id="spotreby-voda" class="hidden">
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">💧 ČOV – průtok odpadních vod za den (0:00 až 24:00)</h4>
+        <div id="voda-stav" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Načítám…</div>
+        <div id="voda-mesice" style="text-align:left; margin-bottom:10px;"></div>
+        <div id="voda-seznam" style="text-align:left;"></div>
     </div>
     </div>
 </body>
