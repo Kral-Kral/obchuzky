@@ -87,7 +87,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.85.1 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.85.2 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -3081,7 +3081,7 @@
         const m = d.mesice || [];
         document.getElementById('voda-mesice').innerHTML = m.length ? '<div style="background:#2a2a2a; border-radius:8px; padding:10px;"><div style="font-size:13px; color:#ccc; margin-bottom:4px;"><b>Součet po měsících</b></div><table style="width:100%; border-collapse:collapse; font-size:14px;">' + m.map(x => '<tr style="border-top:1px solid #333;"><td style="padding:6px 0;">' + escapeHtml(x.mesic.substr(5, 2).replace(/^0/, '') + '/' + x.mesic.substr(0, 4)) + (x.nekompletnich ? ' <span style="font-size:11px; color:#888;">(' + x.nekompletnich + ' ' + (x.nekompletnich === 1 ? 'den' : (x.nekompletnich < 5 ? 'dny' : 'dnů')) + ' neúplně)</span>' : '') + '</td><td style="text-align:right;">' + plynCislo(x.kwh, 0) + ' m³</td></tr>').join('') + '</table></div>' : '';
         if (!d.dny.length) { document.getElementById('voda-seznam').innerHTML = '<div style="color:#888;font-size:13px;">Žádná data.</div>'; return; }
-        document.getElementById('voda-seznam').innerHTML = '<table style="width:100%; border-collapse:collapse; font-size:14px;"><tr style="color:#888; font-size:12px;"><td>Den</td><td style="text-align:right;">m³</td></tr>' + d.dny.map(x => {
+        document.getElementById('voda-seznam').innerHTML = '<table style="width:100%; border-collapse:collapse; font-size:14px;"><tr style="color:#888; font-size:12px;"><td>Den (6:00–6:00)</td><td style="text-align:right;">m³</td></tr>' + d.dny.map(x => {
             const dat = x.den.substr(8, 2).replace(/^0/, '') + '.' + x.den.substr(5, 2).replace(/^0/, '') + '.';
             const barva = x.kompletni ? '#eee' : '#888';
             return '<tr style="border-top:1px solid #333; color:' + barva + ';"><td style="padding:7px 0;">' + escapeHtml(dat) + (x.kompletni ? '' : ' <span style="font-size:11px;">(probíhá, ' + x.hodin + ' h)</span>') + '</td><td style="text-align:right;">' + plynCislo(x.kwh, 1) + '</td></tr>';
@@ -3131,7 +3131,7 @@
         const m = d.mesice || [];
         document.getElementById('elektro-mesice').innerHTML = m.length ? '<div style="background:#2a2a2a; border-radius:8px; padding:10px;"><div style="font-size:13px; color:#ccc; margin-bottom:4px;"><b>Součet po měsících</b></div><table style="width:100%; border-collapse:collapse; font-size:14px;">' + m.map(x => '<tr style="border-top:1px solid #333;"><td style="padding:6px 0;">' + escapeHtml(x.mesic.substr(5, 2).replace(/^0/, '') + '/' + x.mesic.substr(0, 4)) + (x.nekompletnich ? ' <span style="font-size:11px; color:#888;">(' + x.nekompletnich + ' ' + (x.nekompletnich === 1 ? 'den' : (x.nekompletnich < 5 ? 'dny' : 'dnů')) + ' neúplně)</span>' : '') + '</td><td style="text-align:right;">' + plynCislo(x.kwh / 1000, 2) + ' MWh</td></tr>').join('') + '</table></div>' : '';
         if (!d.dny.length) { document.getElementById('elektro-seznam').innerHTML = '<div style="color:#888;font-size:13px;">Žádná data.</div>'; return; }
-        document.getElementById('elektro-seznam').innerHTML = '<table style="width:100%; border-collapse:collapse; font-size:14px;"><tr style="color:#888; font-size:12px;"><td>Den</td><td style="text-align:right;">kWh</td><td style="text-align:right;">MWh</td></tr>' + d.dny.map(x => {
+        document.getElementById('elektro-seznam').innerHTML = '<table style="width:100%; border-collapse:collapse; font-size:14px;"><tr style="color:#888; font-size:12px;"><td>Den (6:00–6:00)</td><td style="text-align:right;">kWh</td><td style="text-align:right;">MWh</td></tr>' + d.dny.map(x => {
             const dat = x.den.substr(8, 2).replace(/^0/, '') + '.' + x.den.substr(5, 2).replace(/^0/, '') + '.';
             const barva = x.kompletni ? '#eee' : '#888';
             return '<tr style="border-top:1px solid #333; color:' + barva + ';"><td style="padding:7px 0;">' + escapeHtml(dat) + (x.kompletni ? '' : ' <span style="font-size:11px;">(probíhá, ' + x.hodin + ' h)</span>') + '</td><td style="text-align:right;">' + plynCislo(x.kwh, 0) + '</td><td style="text-align:right;">' + plynCislo(x.kwh / 1000, 2) + '</td></tr>';
@@ -5147,7 +5147,7 @@
         <div id="plyn-seznam" style="text-align:left;"></div>
     </div>
     <div id="spotreby-elektro" class="hidden">
-        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">⚡ HLAVNÍ ROZVODNA – spotřeba elektřiny za den (0:00 až 24:00)</h4>
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">⚡ HLAVNÍ ROZVODNA – spotřeba elektřiny za den (6:00 až 6:00)</h4>
         <div id="elektro-stav" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Načítám…</div>
         <div id="elektro-mesice" style="text-align:left; margin-bottom:10px;"></div>
         <div id="elektro-seznam" style="text-align:left;"></div>
@@ -5159,7 +5159,7 @@
         <div id="kgj-seznam" style="text-align:left;"></div>
     </div>
     <div id="spotreby-voda" class="hidden">
-        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">💧 ČOV – průtok odpadních vod za den (0:00 až 24:00)</h4>
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">💧 ČOV – průtok odpadních vod za den (6:00 až 6:00)</h4>
         <div id="voda-stav" style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Načítám…</div>
         <div id="voda-mesice" style="text-align:left; margin-bottom:10px;"></div>
         <div id="voda-seznam" style="text-align:left;"></div>
