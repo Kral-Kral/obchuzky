@@ -87,7 +87,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.85.2 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.86.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -632,6 +632,7 @@
     <div style="display:flex; gap:8px; width:calc(100% - 20px); margin:8px 10px 14px;">
         <button class="btn" style="background:#444; margin:0;" onclick="odcRucne()">✍️ RUČNĚ</button>
         <button id="odc-torch" class="btn" style="background:#444; margin:0;" onclick="prisvit('odc-video','odc-torch')">💡 PŘÍSVIT</button>
+        <button id="odc-mode" class="btn" style="background:#444; margin:0;" onclick="odcPrepniRezim()">🔢 REŽIM: DISPLEJ</button>
         <button class="btn" style="background:var(--danger); margin:0;" onclick="odcZavriKameru()">❌ ZAVŘÍT</button>
     </div>
 </div>
@@ -4452,7 +4453,7 @@
     };
     // Upozornění: nová hodnota nesmí být menší než minulá. Je-li minulá hodnota aspoň ODC_PRAH_MIN, upozorní i na nárůst o víc než ODC_PRAH_NARUST.
     const ODC_PRAH_MIN = 1000, ODC_PRAH_NARUST = 0.10;
-    let odcHistorie = [], odcCyklus = 0, odcDraftTs = {};
+    let odcHistorie = [], odcCyklus = 0, odcDraftTs = {}, odcBuben = false;
     let odcLast = {}, odcDraft = {}, odcWorker = null, odcStream = null, odcRunning = false, odcId = null, odcPoslednicet = "", odcShoda = 0;
 
     function odcSeznam() { return (METERS[role] && METERS[role].list) || []; }
@@ -4611,6 +4612,7 @@
         prisvitReset('odc-torch');
         const m = odcSeznam().find(x => x.id === id);
         document.getElementById('odc-cam-title').innerText = m ? m.name : '';
+        odcNastavRezim(!!(m && /Vodoměr|Rewat|Gastro|Prací|Tepelné čerpadlo|Dopouštění|Úpravna vody/.test(m.name)));
         document.getElementById('odc-found').style.display = 'none';
         document.getElementById('odc-cam').style.display = 'flex';
         odcStav('Spouštím kameru…');
@@ -4622,7 +4624,7 @@
             try { await odcStream.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
         } catch (e) { odcZavriKameru(); alert('Kameru se nepodařilo spustit. Zadej hodnotu ručně.'); return; }
         odcStav('Načítám rozpoznávání čísel…');
-        try { await odcNactiOcr(); }
+        try { await odcNactiOcr(); odcNastavRezim(odcBuben); }
         catch (e) { odcStav('Rozpoznávání čísel se nepodařilo načíst (potřebuje internet). Zavři kameru a zadej hodnotu ručně.'); return; }
         odcRunning = true;
         odcStav('Namiř displej do rámečku, aby byla čísla vidět ostře.');
@@ -4806,6 +4808,133 @@
         oc.drawImage(mal, 0, 0, cw, ch, 20, 20, vw, vh);
         return out;
     }
+    // ----- ČTENÍ VÁLEČKOVÝCH VODOMĚRŮ (mechanické počítadlo): najde jednotlivé číslice, každou přečte zvlášť -----
+    // g = šedotónový obraz výřezu (Float32Array), w × h. Vrací seznam číslic zleva doprava [{x0,y0,x1,y1}] nebo null.
+    function odcBubnyNajdi(g, w, h) {
+        const gr = odcRozmaz(g, w, h, Math.max(1, Math.round(h / 120)));
+        const thr = odcOtsu(gr);
+        let tmave = 0; for (let i = 0; i < gr.length; i++) if (gr[i] <= thr) tmave++;
+        const invert = tmave > gr.length / 2;
+        const ink = new Uint8Array(gr.length);
+        for (let i = 0; i < gr.length; i++) ink[i] = ((gr[i] <= thr) !== invert) ? 1 : 0;
+        const lab = new Uint8Array(gr.length), zas = new Int32Array(gr.length), comps = [];
+        for (let start = 0; start < ink.length; start++) {
+            if (!ink[start] || lab[start]) continue;
+            let sp = 0, plocha = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+            zas[sp++] = start; lab[start] = 1;
+            while (sp) {
+                const p = zas[--sp], px = p % w, py = (p / w) | 0;
+                plocha++;
+                if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+                if (px > 0 && ink[p - 1] && !lab[p - 1]) { lab[p - 1] = 1; zas[sp++] = p - 1; }
+                if (px < w - 1 && ink[p + 1] && !lab[p + 1]) { lab[p + 1] = 1; zas[sp++] = p + 1; }
+                if (py > 0 && ink[p - w] && !lab[p - w]) { lab[p - w] = 1; zas[sp++] = p - w; }
+                if (py < h - 1 && ink[p + w] && !lab[p + w]) { lab[p + w] = 1; zas[sp++] = p + w; }
+            }
+            const vy = y1 - y0 + 1, sir = x1 - x0 + 1;
+            if (vy < 0.28 * h || vy > 0.95 * h || plocha < 0.01 * h * h || sir > 1.3 * vy) continue;   // šum, tmavé pruhy mezi válečky, slité celky
+            comps.push({ x0: x0, y0: y0, x1: x1, y1: y1, vy: vy, cx: (x0 + x1) / 2 });
+        }
+        // číslice jedné řady mají skoro stejnou výšku: vezme se největší skupina, při shodě ta s nižšími znaky (pruhy mezi válečky jsou vyšší)
+        let nej = null;
+        comps.forEach(function (s) {
+            const sk = comps.filter(function (c) { return Math.abs(c.vy - s.vy) <= 0.12 * s.vy; });
+            if (!nej || sk.length > nej.length || (sk.length === nej.length && s.vy < nej[0].vy)) nej = sk;
+        });
+        if (!nej || nej.length < 3) return null;
+        nej.sort(function (a, b) { return a.cx - b.cx; });
+        // válečky jsou rovnoměrně rozložené: u jedné číslice nesmí být mezera dvojnásobná ani se překrývat dvě
+        const roz = []; for (let i = 1; i < nej.length; i++) roz.push(nej[i].cx - nej[i - 1].cx);
+        const serazene = roz.slice().sort(function (a, b) { return a - b; });
+        const rozstup = serazene[Math.floor(serazene.length / 2)];
+        if (!(rozstup > 0)) return null;
+        for (let i = 0; i < roz.length; i++) if (roz[i] < 0.6 * rozstup || roz[i] > 1.5 * rozstup) return null;
+        if (nej.length > 9) return null;
+        // poslední váleček bývá právě otočený: vidět je jen část číslice (nižší znak) – bere se, když leží v pravidelném rozstupu za poslední číslicí
+        const typ = nej[0].vy, posl = nej[nej.length - 1];
+        const castecna = comps.filter(function (c) {
+            return nej.indexOf(c) === -1 && c.vy >= 0.4 * typ && c.vy < 0.92 * typ && Math.abs(c.cx - (posl.cx + rozstup)) <= 0.25 * rozstup;
+        });
+        if (castecna.length) { castecna.sort(function (a, b) { return b.vy - a.vy; }); nej.push(castecna[0]); }
+        if (nej.length > 9) return null;
+        return nej;
+    }
+    // Přečte jednu číslici. Každá číslice se přečte ve čtyřech úpravách obrazu (užší / širší okraj, šedotónově / černobíle)
+    // a platí jen číslice, na které se shodnou aspoň dvě úpravy a žádná jiná nemá stejný počet hlasů.
+    async function odcBubnyCtiCislici(g, w, h, c) {
+        const vy = c.y1 - c.y0 + 1;
+        const varianty = [[0.1, false], [0.35, false], [0.1, true], [0.35, true]];
+        const hlasy = {};
+        for (let vi = 0; vi < varianty.length; vi++) {
+            const padx = Math.round(vy * varianty[vi][0]), pady = Math.round(vy * 0.2), cerno = varianty[vi][1];
+            const x0 = Math.max(0, c.x0 - padx), x1 = Math.min(w - 1, c.x1 + padx), y0 = Math.max(0, c.y0 - pady), y1 = Math.min(h - 1, c.y1 + pady);
+            const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+            const vals = new Float32Array(cw * ch);
+            for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) vals[y * cw + x] = g[(y0 + y) * w + (x0 + x)];
+            const sv = Array.from(vals).sort(function (a, b) { return a - b; });
+            const lo = sv[Math.floor(sv.length * 0.02)], hi = sv[Math.floor(sv.length * 0.98)], roz = Math.max(1, hi - lo);
+            let sum = 0; for (let i = 0; i < vals.length; i++) { vals[i] = Math.max(0, Math.min(255, ((vals[i] - lo) * 255) / roz)); sum += vals[i]; }
+            if (sum / vals.length < 110) for (let i = 0; i < vals.length; i++) vals[i] = 255 - vals[i];
+            let obr = vals;
+            if (cerno) {
+                const bl = odcRozmaz(vals, cw, ch, 1), thr = odcOtsu(bl);
+                obr = new Float32Array(vals.length);
+                for (let i = 0; i < bl.length; i++) obr[i] = bl[i] > thr ? 255 : 0;
+            }
+            const mal = document.createElement('canvas'); mal.width = cw; mal.height = ch;
+            const mc = mal.getContext('2d'), img = mc.createImageData(cw, ch);
+            for (let i = 0; i < obr.length; i++) { const p = i * 4; img.data[p] = img.data[p + 1] = img.data[p + 2] = obr[i]; img.data[p + 3] = 255; }
+            mc.putImageData(img, 0, 0);
+            const f = 64 / vy, ow = Math.max(16, Math.round(cw * f)), oh = Math.max(16, Math.round(ch * f));
+            const out = document.createElement('canvas'); out.width = ow + 48; out.height = oh + 48;
+            const oc = out.getContext('2d'); oc.fillStyle = '#fff'; oc.fillRect(0, 0, out.width, out.height);
+            oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
+            oc.drawImage(mal, 0, 0, cw, ch, 24, 24, ow, oh);
+            const r = await odcWorker.recognize(out);
+            if (!odcRunning) return '';
+            const t = String((r && r.data && r.data.text) || '').replace(/\D/g, '');
+            if (t.length === 1) hlasy[t] = (hlasy[t] || 0) + 1;
+        }
+        const klice = Object.keys(hlasy).sort(function (a, b) { return hlasy[b] - hlasy[a]; });
+        if (!klice.length || hlasy[klice[0]] < 2) return '';
+        if (klice.length > 1 && hlasy[klice[1]] === hlasy[klice[0]]) return '';
+        return klice[0];
+    }
+    // Z výřezu (canvas) přečte celé číslo na válečkách. Vrací text nebo '' (když číslice nenajde nebo některou nepozná).
+    async function odcCtiBubny(prac) {
+        const w = prac.width, h = prac.height;
+        const d = prac.getContext('2d').getImageData(0, 0, w, h).data;
+        const g = new Float32Array(w * h);
+        for (let i = 0, p = 0; i < g.length; i++, p += 4) g[i] = (d[p] * 299 + d[p + 1] * 587 + d[p + 2] * 114) / 1000;
+        const cisl = odcBubnyNajdi(g, w, h);
+        if (!cisl) return '';
+        let txt = '';
+        for (let i = 0; i < cisl.length; i++) {
+            const z = await odcBubnyCtiCislici(g, w, h, cisl[i]);
+            if (!odcRunning) return '';
+            if (!z) return '';
+            txt += z;
+        }
+        // minulá hodnota určuje, kolik číslic je před čárkou a kolik za ní
+        const l = odcLast[odcId];
+        if (l) {
+            const cele = String(Math.trunc(Number(l.value))).length;
+            const des = (String(l.value).split('.')[1] || '').length;
+            if (des > 0 && txt.length === cele + des) txt = txt.slice(0, cele) + '.' + txt.slice(cele);
+        }
+        return txt;
+    }
+    // Přepínač režimu kamery: DISPLEJ (číslice vedle sebe) / VÁLEČKY (mechanické počítadlo vodoměru).
+    function odcNastavRezim(buben) {
+        odcBuben = !!buben;
+        const b = document.getElementById('odc-mode');
+        if (b) { b.innerText = odcBuben ? '🔢 REŽIM: VÁLEČKY' : '🔢 REŽIM: DISPLEJ'; b.style.background = odcBuben ? '#1565c0' : '#444'; }
+        const g = document.getElementById('odc-guide');
+        if (g) { g.style.top = odcBuben ? '43%' : '40%'; g.style.height = odcBuben ? '14%' : '20%'; g.style.left = odcBuben ? '12%' : '10%'; g.style.width = odcBuben ? '76%' : '80%'; }
+        odcHistorie = []; odcCyklus = 0;
+        if (odcWorker) { try { odcWorker.setParameters({ tessedit_char_whitelist: '0123456789' + (odcBuben ? '' : '.,'), tessedit_pageseg_mode: odcBuben ? '10' : '7' }); } catch (e) {} }
+    }
+    function odcPrepniRezim() { odcNastavRezim(!odcBuben); document.getElementById('odc-found').style.display = 'none'; if (!odcRunning) { odcRunning = true; odcSmycka(); } }
     async function odcSmycka() {
         if (!odcRunning) return;
         try {
@@ -4816,27 +4945,33 @@
                 const cw = Math.max(20, Math.round(r0.sw * sc)), ch = Math.max(10, Math.round(r0.sh * sc));
                 const prac = document.createElement('canvas'); prac.width = cw; prac.height = ch;
                 prac.getContext('2d').drawImage(v, r0.sx, r0.sy, r0.sw, r0.sh, 0, 0, cw, ch);
-                const cv = document.getElementById('odc-canvas');
-                // Hlavní cesta: rozmazání + těsný výřez číslic. Každý čtvrtý průchod (a když číslice nenajde) se zkusí původní postup.
-                let tesny = null;
-                if (odcCyklus % 4 !== 3) { try { tesny = odcPripravCislice(prac); } catch (e) { tesny = null; } }
-                if (tesny) {
-                    cv.width = tesny.width; cv.height = tesny.height;
-                    cv.getContext('2d').drawImage(tesny, 0, 0);
+                let cislo = '';
+                if (odcBuben) {
+                    cislo = await odcCtiBubny(prac);
+                    if (!odcRunning) return;
                 } else {
-                    odcUprav(prac, odcCyklus % 2);
-                    const okraj = 20;
-                    cv.width = cw + 2 * okraj; cv.height = ch + 2 * okraj;
-                    const ctx = cv.getContext('2d');
-                    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-                    ctx.drawImage(prac, okraj, okraj);
+                    const cv = document.getElementById('odc-canvas');
+                    // Hlavní cesta: rozmazání + těsný výřez číslic. Každý čtvrtý průchod (a když číslice nenajde) se zkusí původní postup.
+                    let tesny = null;
+                    if (odcCyklus % 4 !== 3) { try { tesny = odcPripravCislice(prac); } catch (e) { tesny = null; } }
+                    if (tesny) {
+                        cv.width = tesny.width; cv.height = tesny.height;
+                        cv.getContext('2d').drawImage(tesny, 0, 0);
+                    } else {
+                        odcUprav(prac, odcCyklus % 2);
+                        const okraj = 20;
+                        cv.width = cw + 2 * okraj; cv.height = ch + 2 * okraj;
+                        const ctx = cv.getContext('2d');
+                        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+                        ctx.drawImage(prac, okraj, okraj);
+                    }
+                    odcCyklus++;
+                    const r = await odcWorker.recognize(cv);
+                    if (!odcRunning) return;
+                    const l = odcLast[odcId];
+                    const ocek = l ? String(Math.trunc(Number(l.value))).length : 0;
+                    cislo = odcVytahniCislo(r && r.data ? r.data.text : '', ocek);
                 }
-                odcCyklus++;
-                const r = await odcWorker.recognize(cv);
-                if (!odcRunning) return;
-                const l = odcLast[odcId];
-                const ocek = l ? String(Math.trunc(Number(l.value))).length : 0;
-                const cislo = odcVytahniCislo(r && r.data ? r.data.text : '', ocek);
                 if (cislo) {
                     document.getElementById('odc-live').innerText = cislo;
                     odcHistorie.push(cislo); if (odcHistorie.length > 6) odcHistorie.shift();
