@@ -87,7 +87,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.87.2 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.88.0 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -122,6 +122,7 @@
         <button class="btn" id="boss-tab-btn-zar" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zar')">📱 ZAŘÍZENÍ</button>
         <button class="btn" id="boss-tab-btn-bat" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('bat')">🔋 BATERIE</button>
         <button class="btn" id="boss-tab-btn-mp" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('mp')">🔧 MIMO PROVOZ</button>
+        <button class="btn" id="boss-tab-btn-prace" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('prace')">⚖️ PRÁCE</button>
         <button class="btn" id="boss-tab-btn-osob" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('osob')">💪🏻 POCHVALA / 😤 VÝTKA</button>
         <button class="btn" id="boss-tab-btn-zav" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('zav')">🛠️ ZÁVADY</button>
         <button class="btn" id="boss-tab-btn-hod" style="flex:1 1 45%; width:auto; padding:12px 4px; font-size:14px; background:#333; margin-bottom:0;" onclick="showBossTab('hod')">📊 HODNOCENÍ</button>
@@ -232,6 +233,11 @@
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🔋 KRÁCENÍ ZA BATERII (poslední případy)</h4>
         <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Technik předal telefon pod 30 % bez nabíjení. Vedoucí může krácení 1000 Kč omluvit, ale musí napsat důvod (uloží se i se jménem a ukáže se v přehledu směny). Do přehledu se omluva propíše při dalším automatickém vyhodnocení.</div>
         <div id="bat-seznam" style="text-align:left;">Načítám…</div>
+    </div>
+    <div id="boss-tab-prace" class="hidden">
+        <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">⚖️ PRÁCE K POSOUZENÍ (posledních 5 dní)</h4>
+        <div style="font-size:12px; color:#888; text-align:left; margin-bottom:8px;">Práce zadaná technikem (START / KONEC) se počítá jako uznaná hned. Když ji ZAMÍTNEŠ, přestane omlouvat kontroly a prostoje a kontroly, které pokrývala, se počítají jako neprovedené (promítne se při dalším vyhodnocení, do 30 minut). Rozhodnutí můžeš kdykoli změnit. Činnosti ze záložky Činnosti vidíš jen nad 1,5 hodiny. Technik uvidí jen větu, že práci vedoucí neuznal, nikdy částku.</div>
+        <div id="prace-seznam" style="text-align:left;">Načítám…</div>
     </div>
     <div id="boss-tab-mp" class="hidden">
         <h4 style="margin:10px 0 5px; text-align:left; color:#ccc;">🔧 ZAŘÍZENÍ MIMO PROVOZ / SERVIS</h4>
@@ -924,6 +930,9 @@
         document.getElementById('boss-tab-osob').classList.toggle('hidden', t !== 'osob');
         document.getElementById('boss-tab-mp').classList.toggle('hidden', t !== 'mp');
         document.getElementById('boss-tab-bat').classList.toggle('hidden', t !== 'bat');
+        document.getElementById('boss-tab-prace').classList.toggle('hidden', t !== 'prace');
+        document.getElementById('boss-tab-btn-prace').style.background = (t === 'prace') ? 'var(--primary)' : '#333';
+        if (t === 'prace') pracePosouzeniNacti();
         document.getElementById('boss-tab-btn-bat').style.background = (t === 'bat') ? 'var(--primary)' : '#333';
         if (t === 'bat') batNactiSeznam();
         document.getElementById('boss-tab-btn-mp').style.background = (t === 'mp') ? 'var(--primary)' : '#333';
@@ -3203,6 +3212,47 @@
             else if (d.status !== 'OK') alert('Nepodařilo se uložit.');
         } catch (e) { alert('Nepodařilo se odeslat. Zkus znovu.'); }
         batNactiSeznam();
+    }
+
+
+    /* ===== POSOUZENÍ PRÁCE VEDOUCÍM (UZNAT / ZAMÍTNOUT) ===== */
+    let praceSeznamData = [];
+    async function pracePosouzeniNacti() {
+        const box = document.getElementById('prace-seznam');
+        if (!box) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'prace_seznam', technician: tech, pin: authPin }) }, 20000);
+            const d = await r.json();
+            if (d.status !== 'OK') { box.innerText = d.status === 'UNAUTHORIZED' ? 'Server tuto funkci nezná. Nahraj nový Code.gs.' : 'Nelze načíst.'; return; }
+            praceSeznamData = d.seznam || [];
+            if (!praceSeznamData.length) { box.innerHTML = '<div style="color:#888;font-size:13px;">Žádná práce k posouzení.</div>'; return; }
+            box.innerHTML = praceSeznamData.map((x, i) => {
+                const zam = x.s === 'ZAMÍTNUTO', uzn = x.s === 'UZNÁNO';
+                const stav = zam ? '<div style="font-size:12px;color:#ef5350;margin-top:4px;">❌ ZAMÍTNUTO (' + escapeHtml(x.v) + ')</div>'
+                           : uzn ? '<div style="font-size:12px;color:#81c784;margin-top:4px;">✅ UZNÁNO (' + escapeHtml(x.v) + ')</div>'
+                           : '<div style="font-size:12px;color:#aaa;margin-top:4px;">Zatím se počítá jako uznaná.</div>';
+                const delka = x.m >= 60 ? Math.floor(x.m / 60) + ' h ' + (x.m % 60) + ' min' : x.m + ' min';
+                const stitek = (x.bezi ? ' <span style="color:#ffb74d;">(probíhá)</span>' : '') + (x.cin ? ' <span style="color:#90caf9;">(činnost)</span>' : '');
+                return '<div style="background:#2a2a2a;border-radius:8px;padding:10px;margin-bottom:8px;">' +
+                    '<b>' + escapeHtml(x.t) + '</b> <span style="font-size:12px;color:#aaa;">' + escapeHtml(x.r || '') + '</span><br>' +
+                    '<span style="font-size:15px;">' + escapeHtml(x.p) + '</span>' + stitek + '<br>' +
+                    '<span style="font-size:12px;color:#aaa;">' + escapeHtml(x.od) + ' – ' + escapeHtml(x.do) + ' (' + delka + ')</span>' + stav +
+                    '<div style="display:flex;gap:8px;margin-top:8px;">' +
+                    '<button class="btn" style="flex:1;margin:0;padding:10px;background:' + (uzn ? '#2e7d32' : '#388e3c') + ';" onclick="praceRozhodni(' + i + ', true)">UZNAT</button>' +
+                    '<button class="btn" style="flex:1;margin:0;padding:10px;background:' + (zam ? '#b71c1c' : '#d32f2f') + ';" onclick="praceRozhodni(' + i + ', false)">ZAMÍTNOUT</button>' +
+                    '</div></div>';
+            }).join('');
+        } catch (e) { box.innerText = 'Nelze načíst (offline?).'; }
+    }
+    async function praceRozhodni(i, ano) {
+        const x = praceSeznamData[i]; if (!x) return;
+        if (!ano && !confirm('Opravdu ZAMÍTNOUT práci „' + x.p + '“ (' + x.t + ', ' + x.od + ' – ' + x.do + ')?\n\nKontroly, které tato práce omlouvala, se budou počítat jako neprovedené.')) return;
+        try {
+            const r = await fetchWithTimeout(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'prace_rozhodnout', technician: tech, pin: authPin, klic: x.k, ano: ano }) }, 20000);
+            const d = await r.json();
+            if (d.status === 'OK') playOk(); else alert(d.status === 'NOT_FOUND' ? 'Práce už nebyla nalezena.' : 'Nepodařilo se uložit (' + d.status + ').');
+        } catch (e) { alert('Nepodařilo se odeslat. Zkus znovu.'); }
+        pracePosouzeniNacti();
     }
 
     async function zarizeniOdznak() {
