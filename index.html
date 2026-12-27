@@ -87,7 +87,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.87.0 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.87.1 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -654,10 +654,11 @@
         <button class="btn" style="background:#444; margin:0; flex:0 0 auto; width:56px;" onclick="odcFotoOtoc(1)">⟳</button>
     </div>
     <div style="display:flex; gap:8px; width:100%; margin:4px 0;">
-        <button id="odc-foto-mode" class="btn" style="background:#444; margin:0;" onclick="odcFotoPrepniRezim()">🔢 DISPLEJ</button>
+        <button id="odc-foto-mode" class="btn" style="background:#444; margin:0;" onclick="odcFotoPrepniRezim()">🔢 AUTOMATICKY</button>
         <button id="odc-foto-cti" class="btn" style="background:var(--success); margin:0;" onclick="odcFotoCti()">✅ PŘEČÍST</button>
     </div>
     <div style="display:flex; gap:8px; width:100%; margin:4px 0 8px;">
+        <button id="odc-foto-zoom" class="btn" style="background:#444; margin:0;" onclick="odcFotoPriblizit()">🔍 PŘIBLÍŽIT</button>
         <button class="btn" style="background:#444; margin:0;" onclick="odcFotoNova()">📷 NOVÁ</button>
         <button class="btn" style="background:#444; margin:0;" onclick="odcFotoRucne()">✍️ RUČNĚ</button>
         <button class="btn" style="background:var(--danger); margin:0;" onclick="odcFotoZavri(true)">❌ ZPĚT</button>
@@ -4840,12 +4841,34 @@
     // g = šedotónový obraz výřezu (Float32Array), w × h. Vrací seznam číslic zleva doprava [{x0,y0,x1,y1}] nebo null.
     function odcBubnyNajdi(g, w, h) {
         const gr = odcRozmaz(g, w, h, Math.max(1, Math.round(h / 120)));
+        // 1) celkový práh (Otsu); 2) když nic nevyjde, místní práh podle okolí (zvládne šedé číslice na šedém podkladu)
         const thr = odcOtsu(gr);
         let tmave = 0; for (let i = 0; i < gr.length; i++) if (gr[i] <= thr) tmave++;
         const invert = tmave > gr.length / 2;
-        const ink = new Uint8Array(gr.length);
-        for (let i = 0; i < gr.length; i++) ink[i] = ((gr[i] <= thr) !== invert) ? 1 : 0;
-        const lab = new Uint8Array(gr.length), zas = new Int32Array(gr.length), comps = [];
+        const ink1 = new Uint8Array(gr.length);
+        for (let i = 0; i < gr.length; i++) ink1[i] = ((gr[i] <= thr) !== invert) ? 1 : 0;
+        let r = odcBubnyZInk(ink1, w, h);
+        if (r) return r;
+        const okno = Math.max(5, Math.round(h * 0.9)) | 1, pol = okno >> 1, W1 = w + 1;
+        const ii = new Float64Array((w + 1) * (h + 1));
+        for (let y = 0; y < h; y++) { let radek = 0; for (let x = 0; x < w; x++) { radek += gr[y * w + x]; ii[(y + 1) * W1 + x + 1] = ii[y * W1 + x + 1] + radek; } }
+        for (let rozdil = 14; rozdil >= 8; rozdil -= 6) {
+            const ink2 = new Uint8Array(gr.length);
+            for (let y = 0; y < h; y++) {
+                const ya = Math.max(0, y - pol), yb = Math.min(h, y + pol + 1);
+                for (let x = 0; x < w; x++) {
+                    const xa = Math.max(0, x - pol), xb = Math.min(w, x + pol + 1);
+                    const pr = (ii[yb * W1 + xb] - ii[ya * W1 + xb] - ii[yb * W1 + xa] + ii[ya * W1 + xa]) / ((xb - xa) * (yb - ya));
+                    ink2[y * w + x] = gr[y * w + x] < pr - rozdil ? 1 : 0;
+                }
+            }
+            r = odcBubnyZInk(ink2, w, h);
+            if (r) return r;
+        }
+        return null;
+    }
+    function odcBubnyZInk(ink, w, h) {
+        const lab = new Uint8Array(ink.length), zas = new Int32Array(ink.length), comps = [];
         for (let start = 0; start < ink.length; start++) {
             if (!ink[start] || lab[start]) continue;
             let sp = 0, plocha = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
@@ -4929,20 +4952,22 @@
         return klice[0];
     }
     // Z výřezu (canvas) přečte celé číslo na válečkách. Vrací text nebo '' (když číslice nenajde nebo některou nepozná).
-    async function odcCtiBubny(prac) {
+    let odcBubnyLadeni = '';
+    async function odcCtiBubny(prac, ladeni) {
+        odcBubnyLadeni = '';
         const w = prac.width, h = prac.height;
         const d = prac.getContext('2d').getImageData(0, 0, w, h).data;
         const g = new Float32Array(w * h);
         for (let i = 0, p = 0; i < g.length; i++, p += 4) g[i] = (d[p] * 299 + d[p + 1] * 587 + d[p + 2] * 114) / 1000;
         const cisl = odcBubnyNajdi(g, w, h);
-        if (!cisl) return '';
-        let txt = '';
+        if (!cisl) { odcBubnyLadeni = 'žádnou řadu číslic nenašla'; return ''; }
+        let txt = '', neznama = false;
         for (let i = 0; i < cisl.length; i++) {
             const z = await odcBubnyCtiCislici(g, w, h, cisl[i]);
             if (!odcRunning) return '';
-            if (!z) return '';
-            txt += z;
+            if (!z) { if (!ladeni) return ''; neznama = true; txt += '?'; } else txt += z;
         }
+        if (neznama) { odcBubnyLadeni = txt; return ''; }
         // minulá hodnota určuje, kolik číslic je před čárkou a kolik za ní
         const l = odcLast[odcId];
         if (l) {
@@ -4964,7 +4989,7 @@
     }
     function odcPrepniRezim() { odcNastavRezim(!odcBuben); document.getElementById('odc-found').style.display = 'none'; if (!odcRunning) { odcRunning = true; odcSmycka(); } }
     // ===== ČTENÍ Z FOTKY (zatím jen Testr): foťák telefonu, natažení rámečku, otočení, čtení ze snímku =====
-    let fotoZdroj = null, fotoCtv = 0, fotoUhel = 0, fotoNahled = null, fotoDrag = null;
+    let fotoZdroj = null, fotoCtv = 0, fotoUhel = 0, fotoNahled = null, fotoDrag = null, fotoPribl = false, fotoView = { x: 0, y: 0, w: 1, h: 1 }, fotoRezim = 'auto';
     let fotoRect = { x: 0.15, y: 0.43, w: 0.7, h: 0.14 };   // podíly šířky a výšky otočeného snímku
     function odcFotoVyber() {
         odcRunning = false;
@@ -4985,8 +5010,8 @@
             const sc = Math.min(1, 3000 / Math.max(w0, h0));
             const z = document.createElement('canvas'); z.width = Math.round(w0 * sc); z.height = Math.round(h0 * sc);
             z.getContext('2d').drawImage(bmp, 0, 0, z.width, z.height);
-            fotoZdroj = z; fotoCtv = 0; fotoUhel = 0;
-            fotoRect = odcBuben ? { x: 0.15, y: 0.43, w: 0.7, h: 0.14 } : { x: 0.1, y: 0.4, w: 0.8, h: 0.2 };
+            fotoZdroj = z; fotoCtv = 0; fotoUhel = 0; fotoPribl = false; fotoView = { x: 0, y: 0, w: 1, h: 1 };
+            fotoRect = { x: 0.15, y: 0.43, w: 0.7, h: 0.14 };
             document.getElementById('odc-foto-uhel').value = 0;
             document.getElementById('odc-foto-uhel-txt').innerText = '0°';
             document.getElementById('odc-foto').style.display = 'flex';
@@ -5008,23 +5033,23 @@
     }
     function odcFotoKresli() {
         if (!fotoZdroj) return;
-        fotoNahled = odcFotoRotuj(fotoZdroj, fotoCtv * 90 + fotoUhel, 1100);
+        fotoNahled = odcFotoRotuj(fotoZdroj, fotoCtv * 90 + fotoUhel, fotoPribl ? 3000 : 1100);
+        const v = fotoView, W = fotoNahled.width, H = fotoNahled.height;
         const cv = document.getElementById('odc-foto-cv');
-        cv.width = fotoNahled.width; cv.height = fotoNahled.height;
+        cv.width = Math.max(2, Math.round(v.w * W)); cv.height = Math.max(2, Math.round(v.h * H));
         const x = cv.getContext('2d');
-        x.drawImage(fotoNahled, 0, 0);
-        const r = fotoRect, px = r.x * cv.width, py = r.y * cv.height, pw = r.w * cv.width, ph = r.h * cv.height;
+        x.drawImage(fotoNahled, v.x * W, v.y * H, v.w * W, v.h * H, 0, 0, cv.width, cv.height);
+        const r = fotoRect, px = (r.x - v.x) / v.w * cv.width, py = (r.y - v.y) / v.h * cv.height, pw = r.w / v.w * cv.width, ph = r.h / v.h * cv.height;
         const k = cv.width / Math.max(1, cv.getBoundingClientRect().width || cv.width);
         x.fillStyle = 'rgba(0,0,0,0.45)';
-        x.fillRect(0, 0, cv.width, py); x.fillRect(0, py + ph, cv.width, cv.height - py - ph);
-        x.fillRect(0, py, px, ph); x.fillRect(px + pw, py, cv.width - px - pw, ph);
-        x.strokeStyle = '#ff9f0a'; x.lineWidth = 3 * k; x.strokeRect(px, py, pw, ph);
+        x.beginPath(); x.rect(0, 0, cv.width, cv.height); x.rect(px, py, pw, ph); x.fill('evenodd');
+        x.strokeStyle = '#ff9f0a'; x.lineWidth = 2 * k; x.strokeRect(px, py, pw, ph);
         x.fillStyle = '#ff9f0a';
-        [[px, py], [px + pw, py], [px, py + ph], [px + pw, py + ph]].forEach(function (p) { x.fillRect(p[0] - 9 * k, p[1] - 9 * k, 18 * k, 18 * k); });
+        [[px, py], [px + pw, py], [px, py + ph], [px + pw, py + ph]].forEach(function (q) { x.fillRect(q[0] - 6 * k, q[1] - 6 * k, 12 * k, 12 * k); });
     }
     function odcFotoBod(e) {
-        const cv = document.getElementById('odc-foto-cv'), b = cv.getBoundingClientRect();
-        return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height, k: 34 / b.width, ky: 34 / b.height };
+        const cv = document.getElementById('odc-foto-cv'), b = cv.getBoundingClientRect(), v = fotoView;
+        return { x: v.x + (e.clientX - b.left) / b.width * v.w, y: v.y + (e.clientY - b.top) / b.height * v.h, k: 34 / b.width * v.w, ky: 34 / b.height * v.h };
     }
     function odcFotoDolu(e) {
         const p = odcFotoBod(e), r = fotoRect;
@@ -5058,13 +5083,22 @@
         e.preventDefault();
     }
     function odcFotoNahoru() { fotoDrag = null; }
+    function odcFotoPriblizit() {
+        fotoPribl = !fotoPribl;
+        if (fotoPribl) {
+            const r = fotoRect, vw = Math.min(1, Math.max(0.25, r.w * 1.8)), vh = Math.min(1, Math.max(0.12, r.h * 3.5));
+            fotoView = { x: Math.max(0, Math.min(1 - vw, r.x + r.w / 2 - vw / 2)), y: Math.max(0, Math.min(1 - vh, r.y + r.h / 2 - vh / 2)), w: vw, h: vh };
+        } else fotoView = { x: 0, y: 0, w: 1, h: 1 };
+        const b = document.getElementById('odc-foto-zoom'); if (b) b.innerText = fotoPribl ? '🔍 ODDÁLIT' : '🔍 PŘIBLÍŽIT';
+        odcFotoKresli();
+    }
     function odcFotoOtoc(smer) { fotoCtv = (fotoCtv + smer + 4) % 4; odcFotoKresli(); }
     function odcFotoUhel(v) { fotoUhel = Number(v) || 0; document.getElementById('odc-foto-uhel-txt').innerText = fotoUhel + '°'; odcFotoKresli(); }
     function odcFotoRezimText() {
         const b = document.getElementById('odc-foto-mode');
-        if (b) { b.innerText = odcBuben ? '🔢 VÁLEČKY' : '🔢 DISPLEJ'; b.style.background = odcBuben ? '#1565c0' : '#444'; }
+        if (b) { b.innerText = fotoRezim === 'auto' ? '🔢 AUTOMATICKY' : (fotoRezim === 'buben' ? '🔢 VÁLEČKY' : '🔢 DISPLEJ'); b.style.background = fotoRezim === 'auto' ? '#444' : '#1565c0'; }
     }
-    function odcFotoPrepniRezim() { odcNastavRezim(!odcBuben); odcFotoRezimText(); }
+    function odcFotoPrepniRezim() { fotoRezim = fotoRezim === 'auto' ? 'buben' : (fotoRezim === 'buben' ? 'displej' : 'auto'); odcFotoRezimText(); }
     function odcFotoZavri(zpet) {
         document.getElementById('odc-foto').style.display = 'none';
         fotoZdroj = null; fotoNahled = null;
@@ -5083,46 +5117,58 @@
         prac.getContext('2d').drawImage(full, sx, sy, sw, sh, 0, 0, cw, ch);
         return prac;
     }
+    async function odcFotoCtiBubny(full) {
+        const vys = [1, 0.85, 1.15]; let cislo = '', ladeni = '';
+        odcNastavRezim(true);
+        for (let i = 0; i < vys.length && !cislo; i++) {
+            cislo = await odcCtiBubny(odcFotoVyrez(full, vys[i]), true);
+            if (!cislo && !ladeni) ladeni = odcBubnyLadeni;
+        }
+        return { cislo: cislo, ladeni: ladeni };
+    }
+    async function odcFotoCtiDisplej(full) {
+        odcNastavRezim(false);
+        const l = odcLast[odcId], ocek = l ? String(Math.trunc(Number(l.value))).length : 0, nalezy = [], vys = [1, 0.85, 1.15];
+        for (let i = 0; i < vys.length; i++) {
+            const prac = odcFotoVyrez(full, vys[i]);
+            for (let v = 0; v < 3; v++) {
+                let cv = document.createElement('canvas'), tesny = null;
+                if (v === 0) { try { tesny = odcPripravCislice(prac); } catch (e) { tesny = null; } }
+                if (tesny) { cv = tesny; }
+                else {
+                    const kopie = document.createElement('canvas'); kopie.width = prac.width; kopie.height = prac.height;
+                    kopie.getContext('2d').drawImage(prac, 0, 0);
+                    odcUprav(kopie, v === 2 ? 1 : v);
+                    const okraj = 20; cv.width = kopie.width + 2 * okraj; cv.height = kopie.height + 2 * okraj;
+                    const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(kopie, okraj, okraj);
+                }
+                const r = await odcWorker.recognize(cv);
+                const c = odcVytahniCislo(r && r.data ? r.data.text : '', ocek);
+                if (c) nalezy.push(c);
+            }
+        }
+        const poc = {}; nalezy.forEach(function (c) { poc[c] = (poc[c] || 0) + 1; });
+        let nej = 0, cislo = ''; Object.keys(poc).forEach(function (k) { if (poc[k] > nej || (poc[k] === nej && k.length > cislo.length)) { nej = poc[k]; cislo = k; } });
+        return cislo;
+    }
     async function odcFotoCti() {
         if (!fotoZdroj) return;
         const stav = document.getElementById('odc-foto-stav'), tl = document.getElementById('odc-foto-cti');
         tl.disabled = true; stav.innerText = 'Načítám rozpoznávání čísel…';
-        let cislo = '';
+        let cislo = '', ladeni = '';
         try {
-            await odcNactiOcr(); odcNastavRezim(odcBuben); odcRunning = true;
+            await odcNactiOcr(); odcRunning = true;
             stav.innerText = 'Čtu číslice…';
             await new Promise(function (r) { setTimeout(r, 30); });
             const full = odcFotoRotuj(fotoZdroj, fotoCtv * 90 + fotoUhel, 4000);
-            if (odcBuben) {
-                const vys = [1, 0.85, 1.15];
-                for (let i = 0; i < vys.length && !cislo; i++) cislo = await odcCtiBubny(odcFotoVyrez(full, vys[i]));
-            } else {
-                const l = odcLast[odcId], ocek = l ? String(Math.trunc(Number(l.value))).length : 0, nalezy = [];
-                const vys = [1, 0.85, 1.15];
-                for (let i = 0; i < vys.length; i++) {
-                    const prac = odcFotoVyrez(full, vys[i]);
-                    for (let v = 0; v < 3; v++) {
-                        let cv = document.createElement('canvas'), tesny = null;
-                        if (v === 0) { try { tesny = odcPripravCislice(prac); } catch (e) { tesny = null; } }
-                        if (tesny) { cv = tesny; }
-                        else {
-                            const kopie = document.createElement('canvas'); kopie.width = prac.width; kopie.height = prac.height;
-                            kopie.getContext('2d').drawImage(prac, 0, 0);
-                            odcUprav(kopie, v === 2 ? 1 : v);
-                            const okraj = 20; cv.width = kopie.width + 2 * okraj; cv.height = kopie.height + 2 * okraj;
-                            const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(kopie, okraj, okraj);
-                        }
-                        const r = await odcWorker.recognize(cv);
-                        const c = odcVytahniCislo(r && r.data ? r.data.text : '', ocek);
-                        if (c) nalezy.push(c);
-                    }
-                }
-                const poc = {}; nalezy.forEach(function (c) { poc[c] = (poc[c] || 0) + 1; });
-                let nej = 0; Object.keys(poc).forEach(function (k) { if (poc[k] > nej || (poc[k] === nej && k.length > cislo.length)) { nej = poc[k]; cislo = k; } });
-            }
-        } catch (e) { cislo = ''; stav.innerText = 'Čtení se nepodařilo (potřebuje internet). Zkus to znovu nebo zadej hodnotu ručně.'; tl.disabled = false; odcRunning = false; return; }
+            if (fotoRezim !== 'displej') { const b = await odcFotoCtiBubny(full); cislo = b.cislo; ladeni = b.ladeni; }
+            if (!cislo && fotoRezim !== 'buben') cislo = await odcFotoCtiDisplej(full);
+        } catch (e) { stav.innerText = 'Čtení se nepodařilo (potřebuje internet). Zkus to znovu nebo zadej hodnotu ručně.'; tl.disabled = false; odcRunning = false; return; }
         odcRunning = false; tl.disabled = false;
-        if (!cislo) { stav.innerText = 'Číslo se nepodařilo přečíst. Zkus rámeček zúžit jen na číslice, srovnat náklon, přepnout režim, nebo zadej hodnotu ručně.'; return; }
+        if (!cislo) {
+            stav.innerText = 'Číslo se nepodařilo přečíst.' + (ladeni ? ' Čtečka viděla: ' + ladeni + '.' : '') + ' Zkus rámeček zúžit jen na číslice, tlačítkem PŘIBLÍŽIT ho nastavit přesněji, srovnat náklon, nebo zadej hodnotu ručně.';
+            return;
+        }
         document.getElementById('odc-foto').style.display = 'none';
         document.getElementById('odc-found-val').value = cislo;
         document.getElementById('odc-found').style.display = 'block';
