@@ -87,7 +87,7 @@
 
 <div class="card" id="login-card" style="margin-top:20px;">
     <h2 style="color:var(--primary); margin-bottom:5px;">AQM System</h2>
-    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.87.1 (frontend)</div>
+    <div id="verze-radek" onclick="testrKlepnuti()" style="color:var(--warning); font-size:12px; font-weight:bold; margin-bottom:15px;">VERZE 10.87.2 (frontend)</div>
     <select id="role-select" onchange="roleZmena()"><option value="">-- VYBER ROLI --</option><option value="Technolog hl. strojovna">Technolog hl. strojovna</option><option value="Technolog Wellness">Technolog Wellness</option><option value="Technolog Nový areál">Technolog Nový areál</option><option value="Údržba">Údržba</option><option value="VEDOUCÍ">VEDOUCÍ (Admin)</option></select>
     <select id="tech-select" onchange="if (document.getElementById('role-select').value === 'Údržba') { roleZmena(); return; } document.getElementById('auth-section').classList.remove('hidden'); checkLockStatus();">
         <option value="">-- VYBER JMÉNO --</option>
@@ -5165,6 +5165,11 @@
             if (!cislo && fotoRezim !== 'buben') cislo = await odcFotoCtiDisplej(full);
         } catch (e) { stav.innerText = 'Čtení se nepodařilo (potřebuje internet). Zkus to znovu nebo zadej hodnotu ručně.'; tl.disabled = false; odcRunning = false; return; }
         odcRunning = false; tl.disabled = false;
+        if (cislo && !odcPravdepodobne(cislo)) {
+            const l = odcLast[odcId];
+            stav.innerText = 'Přečetl jsem ' + cislo + ', ale to nesedí k minulé hodnotě' + (l ? ' (' + odcFormat(l.value) + ')' : '') + '. Zkus rámeček nastavit přesněji, nebo zadej hodnotu ručně.';
+            return;
+        }
         if (!cislo) {
             stav.innerText = 'Číslo se nepodařilo přečíst.' + (ladeni ? ' Čtečka viděla: ' + ladeni + '.' : '') + ' Zkus rámeček zúžit jen na číslice, tlačítkem PŘIBLÍŽIT ho nastavit přesněji, srovnat náklon, nebo zadej hodnotu ručně.';
             return;
@@ -5173,6 +5178,19 @@
         document.getElementById('odc-found-val').value = cislo;
         document.getElementById('odc-found').style.display = 'block';
         odcStav('Přečteno z fotky. Zkontroluj, jestli číslo odpovídá displeji.');
+    }
+    // Přečtené číslo musí dávat smysl vůči minulé hodnotě měřidla: stejný počet číslic (nebo o jednu víc po přetočení),
+    // ne menší než minule a ne absurdně větší. Bez minulé hodnoty se nic nefiltruje.
+    function odcPravdepodobne(cislo) {
+        const l = odcLast[odcId];
+        if (!l) return true;
+        const v = odcCislo(cislo), last = Number(l.value);
+        if (v === null || !isFinite(last)) return v !== null;
+        const cele = String(Math.trunc(last)).length, nove = String(Math.trunc(v)).length;
+        if (nove !== cele && !(nove === cele + 1 && v >= last)) return false;
+        if (v < last - 1) return false;
+        if (v > last * 3 + 1000) return false;
+        return true;
     }
     async function odcSmycka() {
         if (!odcRunning) return;
@@ -5211,6 +5229,7 @@
                     const ocek = l ? String(Math.trunc(Number(l.value))).length : 0;
                     cislo = odcVytahniCislo(r && r.data ? r.data.text : '', ocek);
                 }
+                if (cislo && !odcPravdepodobne(cislo)) cislo = '';
                 if (cislo) {
                     document.getElementById('odc-live').innerText = cislo;
                     odcHistorie.push(cislo); if (odcHistorie.length > 6) odcHistorie.shift();
